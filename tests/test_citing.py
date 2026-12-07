@@ -116,3 +116,63 @@ def test_citer_satisfies_protocol_and_runs_in_agent():
     assert isinstance(citer, Citer)
     agent = SingleContextAgent(sources={"s": lambda q, **kw: [A, B, C]}, citer=citer)
     assert {r.artifact_id for r in agent("q")} == {"a", "c"}
+
+
+# --- a generated answer, verified claim by claim ----------------------------------------------------------------
+
+from raglab.citing import split_sentences, verify_answer  # noqa: E402
+
+
+def test_verify_answer_checks_each_sentence_against_every_result():
+    report = verify_answer("Dogs bark loudly. Fish swim deeply.", [A, B], verifier=make_overlap_verifier(min_words=1))
+    first, second = report.checks
+    assert first.supported and first.supporting == ("a",) and first.evidence_quote.startswith("Dogs bark")
+    assert not second.supported and second.supporting == () and len(second.reasons) == 2
+    assert report.unsupported == (second,) and report.unsupported_rate == 0.5
+
+
+def test_verify_answer_takes_claims_already_split_and_a_custom_splitter():
+    assert verify_answer(["dogs bark loudly"], [A]).checks[0].supported
+    report = verify_answer("dogs bark loudly; fish swim", [A], splitter=lambda t: t.split("; "))
+    assert [c.supported for c in report.checks] == [True, False]
+
+
+def test_min_supporting_needs_that_many_results_and_validates():
+    twin = _hit("a2", "Dogs bark loudly at dawn.")
+    assert verify_answer(["dogs bark loudly"], [A, twin], min_supporting=2).checks[0].supporting == ("a", "a2")
+    short = verify_answer(["dogs bark loudly"], [A, B], min_supporting=2).checks[0]
+    assert not short.supported and short.evidence_quote == ""
+    assert short.reasons == ("1 of the 2 required results support it",)
+    dup = [A, _hit("a", "Dogs bark loudly again.")]  # one artifact, two hits: still one result
+    assert verify_answer(["dogs bark loudly"], dup, min_supporting=2).checks[0].supporting == ()
+    with pytest.raises(ValueError):
+        verify_answer(["x"], [A], min_supporting=0)
+
+
+def test_no_results_or_no_claims_and_a_failing_verifier_fail_closed():
+    assert verify_answer("Dogs bark.", []).unsupported_rate == 1.0
+    assert verify_answer("", [A]).unsupported_rate is None
+
+    def boom(claim, result):
+        raise RuntimeError("down")
+
+    check = verify_answer(["dogs bark"], [A], verifier=boom).checks[0]
+    assert not check.supported and "verifier error" in check.reasons[0]
+
+
+def test_split_sentences_drops_empties():
+    assert split_sentences("One.  Two!\n\nThree") == ["One.", "Two!", "Three"]
+
+
+def test_results_may_be_a_one_pass_iterable_and_blank_claims_are_dropped():
+    report = verify_answer(["dogs bark", "cats purr", "  ", ""], (r for r in [A]))
+    assert [c.supported for c in report.checks] == [True, True]
+    assert [len(c.citations) for c in report.checks] == [1, 1]
+
+
+def test_min_supporting_is_checked_before_the_splitter_runs():
+    def splitter(text):
+        raise AssertionError("an LLM splitter must not be paid for first")
+
+    with pytest.raises(ValueError):
+        verify_answer("x", [A], splitter=splitter, min_supporting=0)
