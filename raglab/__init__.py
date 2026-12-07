@@ -56,6 +56,16 @@ from .agent import (
     score_reranker,
     single_subtask_planner,
 )
+from .citing import (
+    Citation,
+    Verdict,
+    Verifier,
+    cite_claims,
+    evidence_claim_of,
+    make_citer,
+    make_overlap_verifier,
+    quote_verifier,
+)
 from .memory import ExtractionUnit, PurposeStore
 from .llm import EVALUATION_PROMPT, make_llm_evaluator, make_llm_formulator
 from .judging import (
@@ -98,6 +108,14 @@ __all__ = [
     "rrf_reranker",
     "make_rrf_reranker",
     "identity_citer",
+    "Citation",
+    "Verdict",
+    "Verifier",
+    "cite_claims",
+    "evidence_claim_of",
+    "make_citer",
+    "make_overlap_verifier",
+    "quote_verifier",
     "make_llm_formulator",
     "make_llm_evaluator",
     "EVALUATION_PROMPT",
