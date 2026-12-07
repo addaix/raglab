@@ -44,6 +44,8 @@ Inject an LLM `formulator` (query rewrite/HyDE) and `evaluator` (sufficiency
 | [`make_rrf_reranker`](#raglab.make_rrf_reranker)(\*[, rrf_k, weights, identity]) | A parametrized [`rrf_reranker()`](#raglab.rrf_reranker) (per-source trust weights, `rrf_k`).              |
 | [`identity_citer`](#raglab.identity_citer)(results)                           | No-op citer (verification needs a generated claim — that lives in srag).                                                         |
 | [`cite_claims`](#raglab.cite_claims)(claims, results, \*[, verifier])      | Check every claim against every result (for the generation layer's use).                                                         |
+| [`split_sentences`](#raglab.split_sentences)(text)                             | The default claim splitter: sentences (and lines) of the answer, empties dropped.                                                |
+| [`verify_answer`](#raglab.verify_answer)(answer, results, \*[, ...])         | Verify a generated answer against the results the generator was given.                                                           |
 | [`evidence_claim_of`](#raglab.evidence_claim_of)(result)                         | Default claim: the result's `metadata['evidence_quote']`, if it has one.                                                         |
 | [`make_citer`](#raglab.make_citer)([verifier, claim_of, ...])             | Build a [`Citer`](raglab.agent.html.md#raglab.agent.Citer) that verifies each result's claim.             |
 | [`make_overlap_verifier`](#raglab.make_overlap_verifier)(\*[, min_overlap, ...])     | A verifier: supported iff a sentence holds `min_overlap` of the claim's words.                                                   |
@@ -77,6 +79,18 @@ Inject an LLM `formulator` (query rewrite/HyDE) and `evaluator` (sufficiency
 | [`SingleContextAgent`](#raglab.SingleContextAgent)(sources[, planner, ...])      | One ReAct-style loop, sequential sub-tasks (ir_09 §7 — the cheap default).                                        |
 | [`Citation`](#raglab.Citation)(claim, artifact_id, verdict)            | One claim checked against one result.                                                                             |
 | [`Verdict`](#raglab.Verdict)(supported[, evidence_quote, reason])     | A verifier's answer: supported or not, the span that shows it, and why not.                                       |
+| [`AnswerReport`](#raglab.AnswerReport)(checks)                             | Every claim of a generated answer, checked against the results it was given.                                      |
+| [`ClaimCheck`](#raglab.ClaimCheck)(claim[, citations, min_supporting])   | One generated claim, with the verdict of every result it was checked against.                                     |
+
+### *class* raglab.AnswerReport(checks)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Every claim of a generated answer, checked against the results it was given.
+
+#### *property* unsupported_rate *: [float](https://docs.python.org/3/builtins/functions.html#float) | [None](https://docs.python.org/3/builtins/constants.html#None)*
+
+Share of claims no result supports; `None` for an answer with no claim.
 
 ### *class* raglab.Budget(max_rounds=3, max_sources_per_task=4, max_results_per_task=50)
 
@@ -95,6 +109,27 @@ One claim checked against one result.
 Bases: [`Protocol`](https://docs.python.org/3/library/typing.html#typing.Protocol)
 
 Confirm/annotate that each result supports its use (identity by default).
+
+### *class* raglab.ClaimCheck(claim, citations=(), min_supporting=1)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One generated claim, with the verdict of every result it was checked against.
+
+`supporting` lists the supporting artifacts only when there are enough of them
+(`min_supporting`); `reasons` says why it is unsupported otherwise.
+
+#### *property* evidence_quote *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+The first supporting result’s quote (’’ when unsupported).
+
+#### *property* reasons *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]*
+
+Why the claim is unsupported (empty when supported).
+
+#### *property* supporting *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]*
+
+Distinct supporting artifact ids, in result order; empty unless enough support.
 
 ### *class* raglab.Evaluator(\*args, \*\*kwargs)
 
@@ -715,6 +750,35 @@ Trivial planner: one sub-task over *all* registered sources, no decomposition.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`SubTask`](raglab.agent.html.md#raglab.agent.SubTask)]
+
+### raglab.split_sentences(text)
+
+The default claim splitter: sentences (and lines) of the answer, empties dropped.
+
+```pycon
+>>> split_sentences("One. Two!  Three")
+['One.', 'Two!', 'Three']
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### raglab.verify_answer(answer, results, \*, verifier=<function quote_verifier>, splitter=<function split_sentences>, min_supporting=1)
+
+Verify a generated answer against the results the generator was given.
+
+`answer` is text, cut into claims by `splitter` (an injected seam: an LLM claim
+decomposer plugs in here; the default splits after every full stop, so “Dr.” ends
+a claim), or the claims already; blank claims are dropped either way. A claim is
+supported iff at least `min_supporting` *distinct* results (by artifact id) have a
+supporting verdict; each [`ClaimCheck`](#raglab.ClaimCheck) keeps every verdict. A verifier that
+raises counts against the claim ([`cite_claims()`](#raglab.cite_claims)); no results means every claim
+is unsupported. Pure code: no model unless the injected verifier or splitter is one.
+The verifier sees one result at a time, so a claim that needs two results together
+is not verifiable here.
+
+* **Return type:**
+  [`AnswerReport`](raglab.citing.html.md#raglab.citing.AnswerReport)
 
 ### Modules
 

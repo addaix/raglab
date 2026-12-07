@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-07T08:57:00Z",
+  "built_at": "2026-12-07T10:01:19Z",
   "package": {
     "name": "raglab",
-    "version": "0.2.14",
+    "version": "0.2.15",
     "display_name": "raglab",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "ece6103aa8fae66bbfc305d6035651ed471f0a45",
-    "short_commit": "ece6103",
+    "commit": "05813c273079f9b4906edbcad48e5feb4212cb1d",
+    "short_commit": "05813c2",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/raglab",
-    "commit_url": "https://github.com/addaix/raglab/commit/ece6103aa8fae66bbfc305d6035651ed471f0a45",
+    "commit_url": "https://github.com/addaix/raglab/commit/05813c273079f9b4906edbcad48e5feb4212cb1d",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/raglab",
-    "sha": "ece6103aa8fae66bbfc305d6035651ed471f0a45",
+    "sha": "05813c273079f9b4906edbcad48e5feb4212cb1d",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "47784882791",
-    "run_url": "https://github.com/addaix/raglab/actions/runs/47784882791",
+    "run_id": "47795583515",
+    "run_url": "https://github.com/addaix/raglab/actions/runs/47795583515",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -56,15 +56,15 @@
   },
   "site": {
     "modules_documented": 9,
-    "objects_documented": 146
+    "objects_documented": 162
   },
   "pypi": {
     "checked": true,
-    "latest": "0.2.14",
+    "latest": "0.2.15",
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/raglab && cd raglab\ngit checkout ece6103aa8fae66bbfc305d6035651ed471f0a45\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/raglab && cd raglab\ngit checkout 05813c273079f9b4906edbcad48e5feb4212cb1d\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,

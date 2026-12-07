@@ -19,6 +19,8 @@ raglab.citing
       evidence_claim_of
       cite_claims
       make_citer
+      split_sentences
+      verify_answer
    
    .. rubric:: Classes
 
@@ -26,4 +28,6 @@ raglab.citing
    
       Verdict
       Citation
+      ClaimCheck
+      AnswerReport
    

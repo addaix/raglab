@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=71c180b9"></script>
+    <script src="../_static/documentation_options.js?v=d5b904a0"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.2.14" />
+  <meta name="docsearch:version" content="0.2.15" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -422,6 +422,13 @@ which can be injected at the same seam).</p></li>
 <span class="go">[]</span>
 </pre></div>
 </div>
+<p>A <em>generated</em> answer is verified claim by claim (<a class="reference internal" href="#raglab.citing.verify_answer" title="raglab.citing.verify_answer"><code class="xref py py-func docutils literal notranslate"><span class="pre">verify_answer()</span></code></a>): a claim is
+supported iff at least one of the results the generator was given supports it.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">report</span> <span class="o">=</span> <span class="n">verify_answer</span><span class="p">(</span><span class="s2">"Cats purr. Fish swim."</span><span class="p">,</span> <span class="p">[</span><span class="n">hit</span><span class="p">],</span> <span class="n">verifier</span><span class="o">=</span><span class="n">make_overlap_verifier</span><span class="p">(</span><span class="n">min_words</span><span class="o">=</span><span class="mi">1</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">c</span><span class="o">.</span><span class="n">supported</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">report</span><span class="o">.</span><span class="n">checks</span><span class="p">],</span> <span class="n">report</span><span class="o">.</span><span class="n">unsupported_rate</span>
+<span class="go">([True, False], 0.5)</span>
+</pre></div>
+</div>
 <p class="rubric">Module Attributes</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
@@ -449,6 +456,12 @@ which can be injected at the same seam).</p></li>
 <tr class="row-odd"><td><p><a class="reference internal" href="#raglab.citing.make_citer" title="raglab.citing.make_citer"><code class="xref py py-obj docutils literal notranslate"><span class="pre">make_citer</span></code></a>([verifier, claim_of, ...])</p></td>
 <td><p>Build a <a class="reference internal" href="raglab.agent.html#raglab.agent.Citer" title="raglab.agent.Citer"><code class="xref py py-class docutils literal notranslate"><span class="pre">Citer</span></code></a> that verifies each result's claim.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#raglab.citing.split_sentences" title="raglab.citing.split_sentences"><code class="xref py py-obj docutils literal notranslate"><span class="pre">split_sentences</span></code></a>(text)</p></td>
+<td><p>The default claim splitter: sentences (and lines) of the answer, empties dropped.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#raglab.citing.verify_answer" title="raglab.citing.verify_answer"><code class="xref py py-obj docutils literal notranslate"><span class="pre">verify_answer</span></code></a>(answer, results, *[, ...])</p></td>
+<td><p>Verify a generated answer against the results the generator was given.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -461,9 +474,30 @@ which can be injected at the same seam).</p></li>
 <tr class="row-even"><td><p><a class="reference internal" href="#raglab.citing.Citation" title="raglab.citing.Citation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Citation</span></code></a>(claim, artifact_id, verdict)</p></td>
 <td><p>One claim checked against one result.</p></td>
 </tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#raglab.citing.ClaimCheck" title="raglab.citing.ClaimCheck"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ClaimCheck</span></code></a>(claim[, citations, min_supporting])</p></td>
+<td><p>One generated claim, with the verdict of every result it was checked against.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#raglab.citing.AnswerReport" title="raglab.citing.AnswerReport"><code class="xref py py-obj docutils literal notranslate"><span class="pre">AnswerReport</span></code></a>(checks)</p></td>
+<td><p>Every claim of a generated answer, checked against the results it was given.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
+<dl class="py class">
+<dt class="sig sig-object py" id="raglab.citing.AnswerReport">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">raglab.citing.</span></span><span class="sig-name descname"><span class="pre">AnswerReport</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">checks</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/raglab/citing.html#AnswerReport"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#raglab.citing.AnswerReport" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>Every claim of a generated answer, checked against the results it was given.</p>
+<dl class="field-list simple">
+</dl>
+<dl class="py property">
+<dt class="sig sig-object py" id="raglab.citing.AnswerReport.unsupported_rate">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">unsupported_rate</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><a class="headerlink" href="#raglab.citing.AnswerReport.unsupported_rate" title="Link to this definition">#</a></dt>
+<dd><p>Share of claims no result supports; <code class="docutils literal notranslate"><span class="pre">None</span></code> for an answer with no claim.</p>
+</dd></dl>
+
+</dd></dl>
+
 <dl class="py class">
 <dt class="sig sig-object py" id="raglab.citing.Citation">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">raglab.citing.</span></span><span class="sig-name descname"><span class="pre">Citation</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">claim</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">artifact_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">verdict</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/raglab/citing.html#Citation"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#raglab.citing.Citation" title="Link to this definition">#</a></dt>
@@ -471,6 +505,35 @@ which can be injected at the same seam).</p></li>
 <p>One claim checked against one result.</p>
 <dl class="field-list simple">
 </dl>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="raglab.citing.ClaimCheck">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">raglab.citing.</span></span><span class="sig-name descname"><span class="pre">ClaimCheck</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">claim</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">citations</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">min_supporting</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/raglab/citing.html#ClaimCheck"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#raglab.citing.ClaimCheck" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>One generated claim, with the verdict of every result it was checked against.</p>
+<p><code class="docutils literal notranslate"><span class="pre">supporting</span></code> lists the supporting artifacts only when there are enough of them
+(<code class="docutils literal notranslate"><span class="pre">min_supporting</span></code>); <code class="docutils literal notranslate"><span class="pre">reasons</span></code> says why it is unsupported otherwise.</p>
+<dl class="field-list simple">
+</dl>
+<dl class="py property">
+<dt class="sig sig-object py" id="raglab.citing.ClaimCheck.evidence_quote">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">evidence_quote</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span><a class="headerlink" href="#raglab.citing.ClaimCheck.evidence_quote" title="Link to this definition">#</a></dt>
+<dd><p>The first supporting result’s quote (’’ when unsupported).</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="raglab.citing.ClaimCheck.reasons">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">reasons</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#raglab.citing.ClaimCheck.reasons" title="Link to this definition">#</a></dt>
+<dd><p>Why the claim is unsupported (empty when supported).</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="raglab.citing.ClaimCheck.supporting">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">supporting</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#raglab.citing.ClaimCheck.supporting" title="Link to this definition">#</a></dt>
+<dd><p>Distinct supporting artifact ids, in result order; empty unless enough support.</p>
+</dd></dl>
+
 </dd></dl>
 
 <dl class="py class">
@@ -559,6 +622,41 @@ case-insensitively; a claim with fewer than <code class="docutils literal notran
 </dl>
 </dd></dl>
 
+<dl class="py function">
+<dt class="sig sig-object py" id="raglab.citing.split_sentences">
+<span class="sig-prename descclassname"><span class="pre">raglab.citing.</span></span><span class="sig-name descname"><span class="pre">split_sentences</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/raglab/citing.html#split_sentences"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#raglab.citing.split_sentences" title="Link to this definition">#</a></dt>
+<dd><p>The default claim splitter: sentences (and lines) of the answer, empties dropped.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">split_sentences</span><span class="p">(</span><span class="s2">"One. Two!  Three"</span><span class="p">)</span>
+<span class="go">['One.', 'Two!', 'Three']</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="raglab.citing.verify_answer">
+<span class="sig-prename descclassname"><span class="pre">raglab.citing.</span></span><span class="sig-name descname"><span class="pre">verify_answer</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">answer</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">results</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">verifier</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">quote_verifier&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">splitter</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">split_sentences&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">min_supporting</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/raglab/citing.html#verify_answer"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#raglab.citing.verify_answer" title="Link to this definition">#</a></dt>
+<dd><p>Verify a generated answer against the results the generator was given.</p>
+<p><code class="docutils literal notranslate"><span class="pre">answer</span></code> is text, cut into claims by <code class="docutils literal notranslate"><span class="pre">splitter</span></code> (an injected seam: an LLM claim
+decomposer plugs in here; the default splits after every full stop, so “Dr.” ends
+a claim), or the claims already; blank claims are dropped either way. A claim is
+supported iff at least <code class="docutils literal notranslate"><span class="pre">min_supporting</span></code> <em>distinct</em> results (by artifact id) have a
+supporting verdict; each <a class="reference internal" href="#raglab.citing.ClaimCheck" title="raglab.citing.ClaimCheck"><code class="xref py py-class docutils literal notranslate"><span class="pre">ClaimCheck</span></code></a> keeps every verdict. A verifier that
+raises counts against the claim (<a class="reference internal" href="#raglab.citing.cite_claims" title="raglab.citing.cite_claims"><code class="xref py py-func docutils literal notranslate"><span class="pre">cite_claims()</span></code></a>); no results means every claim
+is unsupported. Pure code: no model unless the injected verifier or splitter is one.
+The verifier sees one result at a time, so a claim that needs two results together
+is not verifiable here.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#raglab.citing.AnswerReport" title="raglab.citing.AnswerReport"><code class="xref py py-class docutils literal notranslate"><span class="pre">AnswerReport</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
 </section>
 
 
@@ -608,7 +706,17 @@ case-insensitively; a claim with fewer than <code class="docutils literal notran
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#raglab.citing.AnswerReport"><code class="docutils literal notranslate"><span class="pre">AnswerReport</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#raglab.citing.AnswerReport.unsupported_rate"><code class="docutils literal notranslate"><span class="pre">AnswerReport.unsupported_rate</span></code></a></li>
+</ul>
+</li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#raglab.citing.Citation"><code class="docutils literal notranslate"><span class="pre">Citation</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#raglab.citing.ClaimCheck"><code class="docutils literal notranslate"><span class="pre">ClaimCheck</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#raglab.citing.ClaimCheck.evidence_quote"><code class="docutils literal notranslate"><span class="pre">ClaimCheck.evidence_quote</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#raglab.citing.ClaimCheck.reasons"><code class="docutils literal notranslate"><span class="pre">ClaimCheck.reasons</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#raglab.citing.ClaimCheck.supporting"><code class="docutils literal notranslate"><span class="pre">ClaimCheck.supporting</span></code></a></li>
+</ul>
+</li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#raglab.citing.Verdict"><code class="docutils literal notranslate"><span class="pre">Verdict</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#raglab.citing.Verifier"><code class="docutils literal notranslate"><span class="pre">Verifier</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#raglab.citing.cite_claims"><code class="docutils literal notranslate"><span class="pre">cite_claims()</span></code></a></li>
@@ -616,6 +724,8 @@ case-insensitively; a claim with fewer than <code class="docutils literal notran
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#raglab.citing.make_citer"><code class="docutils literal notranslate"><span class="pre">make_citer()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#raglab.citing.make_overlap_verifier"><code class="docutils literal notranslate"><span class="pre">make_overlap_verifier()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#raglab.citing.quote_verifier"><code class="docutils literal notranslate"><span class="pre">quote_verifier()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#raglab.citing.split_sentences"><code class="docutils literal notranslate"><span class="pre">split_sentences()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#raglab.citing.verify_answer"><code class="docutils literal notranslate"><span class="pre">verify_answer()</span></code></a></li>
 </ul>
   </nav></div>
 

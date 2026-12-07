@@ -1,4 +1,4 @@
-> built 2026-12-07 08:57 UTC from ece6103 (main) · raglab 0.2.14. Details: build_info.json
+> built 2026-12-07 10:01 UTC from 05813c2 (main) · raglab 0.2.15. Details: build_info.json
 
 # index.html.md
 
@@ -805,6 +805,15 @@ False
 []
 ```
 
+A *generated* answer is verified claim by claim ([`verify_answer()`](_autosummary/raglab.citing.html.md#raglab.citing.verify_answer)): a claim is
+supported iff at least one of the results the generator was given supports it.
+
+```pycon
+>>> report = verify_answer("Cats purr. Fish swim.", [hit], verifier=make_overlap_verifier(min_words=1))
+>>> [c.supported for c in report.checks], report.unsupported_rate
+([True, False], 0.5)
+```
+
 ### Module Attributes
 
 | [`Verifier`](_autosummary/raglab.citing.html.md#raglab.citing.Verifier)   | the open-closed seam (a model-backed NLI check plugs in here).   |
@@ -818,18 +827,53 @@ False
 | [`evidence_claim_of`](_autosummary/raglab.citing.html.md#raglab.citing.evidence_claim_of)(result)                        | Default claim: the result's `metadata['evidence_quote']`, if it has one.                                             |
 | [`cite_claims`](_autosummary/raglab.citing.html.md#raglab.citing.cite_claims)(claims, results, \*[, verifier])     | Check every claim against every result (for the generation layer's use).                                             |
 | [`make_citer`](_autosummary/raglab.citing.html.md#raglab.citing.make_citer)([verifier, claim_of, ...])            | Build a [`Citer`](_autosummary/raglab.agent.html.md#raglab.agent.Citer) that verifies each result's claim. |
+| [`split_sentences`](_autosummary/raglab.citing.html.md#raglab.citing.split_sentences)(text)                            | The default claim splitter: sentences (and lines) of the answer, empties dropped.                                    |
+| [`verify_answer`](_autosummary/raglab.citing.html.md#raglab.citing.verify_answer)(answer, results, \*[, ...])        | Verify a generated answer against the results the generator was given.                                               |
 
 ### Classes
 
 | [`Verdict`](_autosummary/raglab.citing.html.md#raglab.citing.Verdict)(supported[, evidence_quote, reason])   | A verifier's answer: supported or not, the span that shows it, and why not.   |
 |-------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------|
 | [`Citation`](_autosummary/raglab.citing.html.md#raglab.citing.Citation)(claim, artifact_id, verdict)          | One claim checked against one result.                                         |
+| [`ClaimCheck`](_autosummary/raglab.citing.html.md#raglab.citing.ClaimCheck)(claim[, citations, min_supporting]) | One generated claim, with the verdict of every result it was checked against. |
+| [`AnswerReport`](_autosummary/raglab.citing.html.md#raglab.citing.AnswerReport)(checks)                           | Every claim of a generated answer, checked against the results it was given.  |
+
+### *class* raglab.citing.AnswerReport(checks)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Every claim of a generated answer, checked against the results it was given.
+
+#### *property* unsupported_rate *: [float](https://docs.python.org/3/builtins/functions.html#float) | [None](https://docs.python.org/3/builtins/constants.html#None)*
+
+Share of claims no result supports; `None` for an answer with no claim.
 
 ### *class* raglab.citing.Citation(claim, artifact_id, verdict)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 One claim checked against one result.
+
+### *class* raglab.citing.ClaimCheck(claim, citations=(), min_supporting=1)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One generated claim, with the verdict of every result it was checked against.
+
+`supporting` lists the supporting artifacts only when there are enough of them
+(`min_supporting`); `reasons` says why it is unsupported otherwise.
+
+#### *property* evidence_quote *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+The first supporting result’s quote (’’ when unsupported).
+
+#### *property* reasons *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]*
+
+Why the claim is unsupported (empty when supported).
+
+#### *property* supporting *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]*
+
+Distinct supporting artifact ids, in result order; empty unless enough support.
 
 ### *class* raglab.citing.Verdict(supported, evidence_quote='', reason='')
 
@@ -894,6 +938,35 @@ Supported iff *claim* occurs verbatim in the result’s text (normalised).
 * **Return type:**
   [`Verdict`](_autosummary/raglab.citing.html.md#raglab.citing.Verdict)
 
+### raglab.citing.split_sentences(text)
+
+The default claim splitter: sentences (and lines) of the answer, empties dropped.
+
+```pycon
+>>> split_sentences("One. Two!  Three")
+['One.', 'Two!', 'Three']
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### raglab.citing.verify_answer(answer, results, \*, verifier=<function quote_verifier>, splitter=<function split_sentences>, min_supporting=1)
+
+Verify a generated answer against the results the generator was given.
+
+`answer` is text, cut into claims by `splitter` (an injected seam: an LLM claim
+decomposer plugs in here; the default splits after every full stop, so “Dr.” ends
+a claim), or the claims already; blank claims are dropped either way. A claim is
+supported iff at least `min_supporting` *distinct* results (by artifact id) have a
+supporting verdict; each [`ClaimCheck`](_autosummary/raglab.citing.html.md#raglab.citing.ClaimCheck) keeps every verdict. A verifier that
+raises counts against the claim ([`cite_claims()`](_autosummary/raglab.citing.html.md#raglab.citing.cite_claims)); no results means every claim
+is unsupported. Pure code: no model unless the injected verifier or splitter is one.
+The verifier sees one result at a time, so a claim that needs two results together
+is not verifiable here.
+
+* **Return type:**
+  [`AnswerReport`](_autosummary/raglab.citing.html.md#raglab.citing.AnswerReport)
+
 
 # _autosummary/raglab.html.md
 
@@ -943,6 +1016,8 @@ Inject an LLM `formulator` (query rewrite/HyDE) and `evaluator` (sufficiency
 | [`make_rrf_reranker`](_autosummary/raglab.html.md#raglab.make_rrf_reranker)(\*[, rrf_k, weights, identity]) | A parametrized [`rrf_reranker()`](_autosummary/raglab.html.md#raglab.rrf_reranker) (per-source trust weights, `rrf_k`).              |
 | [`identity_citer`](_autosummary/raglab.html.md#raglab.identity_citer)(results)                           | No-op citer (verification needs a generated claim — that lives in srag).                                                         |
 | [`cite_claims`](_autosummary/raglab.html.md#raglab.cite_claims)(claims, results, \*[, verifier])      | Check every claim against every result (for the generation layer's use).                                                         |
+| [`split_sentences`](_autosummary/raglab.html.md#raglab.split_sentences)(text)                             | The default claim splitter: sentences (and lines) of the answer, empties dropped.                                                |
+| [`verify_answer`](_autosummary/raglab.html.md#raglab.verify_answer)(answer, results, \*[, ...])         | Verify a generated answer against the results the generator was given.                                                           |
 | [`evidence_claim_of`](_autosummary/raglab.html.md#raglab.evidence_claim_of)(result)                         | Default claim: the result's `metadata['evidence_quote']`, if it has one.                                                         |
 | [`make_citer`](_autosummary/raglab.html.md#raglab.make_citer)([verifier, claim_of, ...])             | Build a [`Citer`](_autosummary/raglab.agent.html.md#raglab.agent.Citer) that verifies each result's claim.             |
 | [`make_overlap_verifier`](_autosummary/raglab.html.md#raglab.make_overlap_verifier)(\*[, min_overlap, ...])     | A verifier: supported iff a sentence holds `min_overlap` of the claim's words.                                                   |
@@ -976,6 +1051,18 @@ Inject an LLM `formulator` (query rewrite/HyDE) and `evaluator` (sufficiency
 | [`SingleContextAgent`](_autosummary/raglab.html.md#raglab.SingleContextAgent)(sources[, planner, ...])      | One ReAct-style loop, sequential sub-tasks (ir_09 §7 — the cheap default).                                        |
 | [`Citation`](_autosummary/raglab.html.md#raglab.Citation)(claim, artifact_id, verdict)            | One claim checked against one result.                                                                             |
 | [`Verdict`](_autosummary/raglab.html.md#raglab.Verdict)(supported[, evidence_quote, reason])     | A verifier's answer: supported or not, the span that shows it, and why not.                                       |
+| [`AnswerReport`](_autosummary/raglab.html.md#raglab.AnswerReport)(checks)                             | Every claim of a generated answer, checked against the results it was given.                                      |
+| [`ClaimCheck`](_autosummary/raglab.html.md#raglab.ClaimCheck)(claim[, citations, min_supporting])   | One generated claim, with the verdict of every result it was checked against.                                     |
+
+### *class* raglab.AnswerReport(checks)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Every claim of a generated answer, checked against the results it was given.
+
+#### *property* unsupported_rate *: [float](https://docs.python.org/3/builtins/functions.html#float) | [None](https://docs.python.org/3/builtins/constants.html#None)*
+
+Share of claims no result supports; `None` for an answer with no claim.
 
 ### *class* raglab.Budget(max_rounds=3, max_sources_per_task=4, max_results_per_task=50)
 
@@ -994,6 +1081,27 @@ One claim checked against one result.
 Bases: [`Protocol`](https://docs.python.org/3/library/typing.html#typing.Protocol)
 
 Confirm/annotate that each result supports its use (identity by default).
+
+### *class* raglab.ClaimCheck(claim, citations=(), min_supporting=1)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One generated claim, with the verdict of every result it was checked against.
+
+`supporting` lists the supporting artifacts only when there are enough of them
+(`min_supporting`); `reasons` says why it is unsupported otherwise.
+
+#### *property* evidence_quote *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+The first supporting result’s quote (’’ when unsupported).
+
+#### *property* reasons *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]*
+
+Why the claim is unsupported (empty when supported).
+
+#### *property* supporting *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]*
+
+Distinct supporting artifact ids, in result order; empty unless enough support.
 
 ### *class* raglab.Evaluator(\*args, \*\*kwargs)
 
@@ -1615,6 +1723,35 @@ Trivial planner: one sub-task over *all* registered sources, no decomposition.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`SubTask`](_autosummary/raglab.agent.html.md#raglab.agent.SubTask)]
 
+### raglab.split_sentences(text)
+
+The default claim splitter: sentences (and lines) of the answer, empties dropped.
+
+```pycon
+>>> split_sentences("One. Two!  Three")
+['One.', 'Two!', 'Three']
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### raglab.verify_answer(answer, results, \*, verifier=<function quote_verifier>, splitter=<function split_sentences>, min_supporting=1)
+
+Verify a generated answer against the results the generator was given.
+
+`answer` is text, cut into claims by `splitter` (an injected seam: an LLM claim
+decomposer plugs in here; the default splits after every full stop, so “Dr.” ends
+a claim), or the claims already; blank claims are dropped either way. A claim is
+supported iff at least `min_supporting` *distinct* results (by artifact id) have a
+supporting verdict; each [`ClaimCheck`](_autosummary/raglab.html.md#raglab.ClaimCheck) keeps every verdict. A verifier that
+raises counts against the claim ([`cite_claims()`](_autosummary/raglab.html.md#raglab.cite_claims)); no results means every claim
+is unsupported. Pure code: no model unless the injected verifier or splitter is one.
+The verifier sees one result at a time, so a claim that needs two results together
+is not verifiable here.
+
+* **Return type:**
+  [`AnswerReport`](_autosummary/raglab.citing.html.md#raglab.citing.AnswerReport)
+
 ### Modules
 
 | [`agent`](_autosummary/raglab.agent.html.md#module-raglab.agent)     | The Composable Search Agent — roles wired by a control loop (ir_09).                      |
@@ -2226,7 +2363,7 @@ Label `corpus` for each of `facets` with a graded judge; see the module.
 
 # About this build
 
-This documentation was built on **2026-12-07 08:57 UTC** from commit <a href="https://github.com/addaix/raglab/commit/ece6103aa8fae66bbfc305d6035651ed471f0a45"><code>ece6103</code></a> on branch <code>main</code>, for **raglab 0.2.14** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-07 10:01 UTC** from commit <a href="https://github.com/addaix/raglab/commit/05813c273079f9b4906edbcad48e5feb4212cb1d"><code>05813c2</code></a> on branch <code>main</code>, for **raglab 0.2.15** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -2235,7 +2372,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/raglab/commit/ece6103aa8fae66bbfc305d6035651ed471f0a45"><code>ece6103aa8fae66bbfc305d6035651ed471f0a45</code></a> |
+| Commit              | <a href="https://github.com/addaix/raglab/commit/05813c273079f9b4906edbcad48e5feb4212cb1d"><code>05813c273079f9b4906edbcad48e5feb4212cb1d</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -2246,9 +2383,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/raglab</code>                                                                 |
-| Run          | <a href="https://github.com/addaix/raglab/actions/runs/47784882791">47784882791</a>        |
+| Run          | <a href="https://github.com/addaix/raglab/actions/runs/47795583515">47795583515</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>ece6103aa8fae66bbfc305d6035651ed471f0a45</code> (in the history of the built commit) |
+| Event commit | <code>05813c273079f9b4906edbcad48e5feb4212cb1d</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -2273,13 +2410,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/raglab/0.2.14/">0.2.14</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/raglab/0.2.15/">0.2.15</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/raglab && cd raglab
-git checkout ece6103aa8fae66bbfc305d6035651ed471f0a45
+git checkout 05813c273079f9b4906edbcad48e5feb4212cb1d
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

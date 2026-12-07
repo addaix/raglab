@@ -20,6 +20,8 @@
       make_rrf_reranker
       identity_citer
       cite_claims
+      split_sentences
+      verify_answer
       evidence_claim_of
       make_citer
       make_overlap_verifier
@@ -54,6 +56,8 @@
       SingleContextAgent
       Citation
       Verdict
+      AnswerReport
+      ClaimCheck
    
 .. rubric:: Modules
 

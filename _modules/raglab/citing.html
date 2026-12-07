@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=71c180b9"></script>
+    <script src="../../_static/documentation_options.js?v=d5b904a0"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.2.14" />
+  <meta name="docsearch:version" content="0.2.15" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -737,12 +737,19 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">&gt;&gt;&gt; citer = make_citer(claim_of=lambda r: "fish swim")</span>
 <span class="sd">&gt;&gt;&gt; citer([hit])</span>
 <span class="sd">[]</span>
+
+<span class="sd">A *generated* answer is verified claim by claim (:func:`verify_answer`): a claim is</span>
+<span class="sd">supported iff at least one of the results the generator was given supports it.</span>
+
+<span class="sd">&gt;&gt;&gt; report = verify_answer("Cats purr. Fish swim.", [hit], verifier=make_overlap_verifier(min_words=1))</span>
+<span class="sd">&gt;&gt;&gt; [c.supported for c in report.checks], report.unsupported_rate</span>
+<span class="sd">([True, False], 0.5)</span>
 <span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Sequence</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Sequence</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">replace</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Literal</span>
 
@@ -757,6 +764,10 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"evidence_claim_of"</span><span class="p">,</span>
     <span class="s2">"cite_claims"</span><span class="p">,</span>
     <span class="s2">"make_citer"</span><span class="p">,</span>
+    <span class="s2">"ClaimCheck"</span><span class="p">,</span>
+    <span class="s2">"AnswerReport"</span><span class="p">,</span>
+    <span class="s2">"split_sentences"</span><span class="p">,</span>
+    <span class="s2">"verify_answer"</span><span class="p">,</span>
 <span class="p">]</span>
 
 <span class="c1">#: What to do with a result whose claim is not supported.</span>
@@ -926,6 +937,123 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="n">out</span>
 
     <span class="k">return</span> <span class="n">citer</span></div>
+
+
+
+<div class="viewcode-block" id="ClaimCheck">
+<a class="viewcode-back" href="../../_autosummary/raglab.citing.html#raglab.ClaimCheck">[docs]</a>
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">ClaimCheck</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""One generated claim, with the verdict of every result it was checked against.</span>
+
+<span class="sd">    ``supporting`` lists the supporting artifacts only when there are enough of them</span>
+<span class="sd">    (``min_supporting``); ``reasons`` says why it is unsupported otherwise.</span>
+<span class="sd">    """</span>
+
+    <span class="n">claim</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">citations</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Citation</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
+    <span class="n">min_supporting</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">supporting</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Distinct supporting artifact ids, in result order; empty unless enough support."""</span>
+        <span class="n">ids</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
+            <span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">artifact_id</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">citations</span> <span class="k">if</span> <span class="n">c</span><span class="o">.</span><span class="n">verdict</span><span class="o">.</span><span class="n">supported</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">ids</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">min_supporting</span> <span class="k">else</span> <span class="p">()</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">supported</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">supporting</span><span class="p">)</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">evidence_quote</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""The first supporting result's quote ('' when unsupported)."""</span>
+        <span class="k">return</span> <span class="nb">next</span><span class="p">(</span>
+            <span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">verdict</span><span class="o">.</span><span class="n">evidence_quote</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">citations</span> <span class="k">if</span> <span class="n">c</span><span class="o">.</span><span class="n">verdict</span><span class="o">.</span><span class="n">supported</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">supported</span><span class="p">),</span>
+            <span class="s2">""</span><span class="p">,</span>
+        <span class="p">)</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">reasons</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Why the claim is unsupported (empty when supported)."""</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">supported</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">()</span>
+        <span class="n">found</span> <span class="o">=</span> <span class="p">{</span><span class="n">c</span><span class="o">.</span><span class="n">artifact_id</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">citations</span> <span class="k">if</span> <span class="n">c</span><span class="o">.</span><span class="n">verdict</span><span class="o">.</span><span class="n">supported</span><span class="p">}</span>
+        <span class="k">if</span> <span class="n">found</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">found</span><span class="p">)</span><span class="si">}</span><span class="s2"> of the </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">min_supporting</span><span class="si">}</span><span class="s2"> required results support it"</span><span class="p">,)</span>
+        <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">verdict</span><span class="o">.</span><span class="n">reason</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">citations</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="AnswerReport">
+<a class="viewcode-back" href="../../_autosummary/raglab.citing.html#raglab.AnswerReport">[docs]</a>
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">AnswerReport</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Every claim of a generated answer, checked against the results it was given."""</span>
+
+    <span class="n">checks</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">ClaimCheck</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">unsupported</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">ClaimCheck</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+        <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">checks</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">c</span><span class="o">.</span><span class="n">supported</span><span class="p">)</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">unsupported_rate</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Share of claims no result supports; ``None`` for an answer with no claim."""</span>
+        <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">unsupported</span><span class="p">)</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">checks</span><span class="p">)</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">checks</span> <span class="k">else</span> <span class="kc">None</span></div>
+
+
+
+<div class="viewcode-block" id="split_sentences">
+<a class="viewcode-back" href="../../_autosummary/raglab.citing.html#raglab.split_sentences">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">split_sentences</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The default claim splitter: sentences (and lines) of the answer, empties dropped.</span>
+
+<span class="sd">    &gt;&gt;&gt; split_sentences("One. Two!  Three")</span>
+<span class="sd">    ['One.', 'Two!', 'Three']</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="p">[</span><span class="n">s</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">_SENTENCE</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">strip</span><span class="p">()]</span></div>
+
+
+
+<div class="viewcode-block" id="verify_answer">
+<a class="viewcode-back" href="../../_autosummary/raglab.citing.html#raglab.verify_answer">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">verify_answer</span><span class="p">(</span>
+    <span class="n">answer</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+    <span class="n">results</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Result</span><span class="p">],</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">verifier</span><span class="p">:</span> <span class="n">Verifier</span> <span class="o">=</span> <span class="n">quote_verifier</span><span class="p">,</span>
+    <span class="n">splitter</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="n">split_sentences</span><span class="p">,</span>
+    <span class="n">min_supporting</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AnswerReport</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Verify a generated answer against the results the generator was given.</span>
+
+<span class="sd">    ``answer`` is text, cut into claims by ``splitter`` (an injected seam: an LLM claim</span>
+<span class="sd">    decomposer plugs in here; the default splits after every full stop, so "Dr." ends</span>
+<span class="sd">    a claim), or the claims already; blank claims are dropped either way. A claim is</span>
+<span class="sd">    supported iff at least ``min_supporting`` *distinct* results (by artifact id) have a</span>
+<span class="sd">    supporting verdict; each :class:`ClaimCheck` keeps every verdict. A verifier that</span>
+<span class="sd">    raises counts against the claim (:func:`cite_claims`); no results means every claim</span>
+<span class="sd">    is unsupported. Pure code: no model unless the injected verifier or splitter is one.</span>
+<span class="sd">    The verifier sees one result at a time, so a claim that needs two results together</span>
+<span class="sd">    is not verifiable here.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">min_supporting</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"min_supporting must be at least 1"</span><span class="p">)</span>
+    <span class="n">results</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">results</span><span class="p">)</span>  <span class="c1"># a generator must survive every claim</span>
+    <span class="n">claims</span> <span class="o">=</span> <span class="n">splitter</span><span class="p">(</span><span class="n">answer</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">answer</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="n">answer</span>
+    <span class="k">return</span> <span class="n">AnswerReport</span><span class="p">(</span>
+        <span class="nb">tuple</span><span class="p">(</span>
+            <span class="n">ClaimCheck</span><span class="p">(</span>
+                <span class="n">claim</span><span class="p">,</span>
+                <span class="nb">tuple</span><span class="p">(</span><span class="n">cite_claims</span><span class="p">([</span><span class="n">claim</span><span class="p">],</span> <span class="n">results</span><span class="p">,</span> <span class="n">verifier</span><span class="o">=</span><span class="n">verifier</span><span class="p">)),</span>
+                <span class="n">min_supporting</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="k">for</span> <span class="n">claim</span> <span class="ow">in</span> <span class="n">claims</span>
+            <span class="k">if</span> <span class="n">claim</span> <span class="ow">and</span> <span class="n">claim</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+        <span class="p">)</span>
+    <span class="p">)</span></div>
 
 </pre></div>
 
