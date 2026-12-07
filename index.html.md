@@ -78,14 +78,14 @@ results[0].artifact_id  # -> "deploy"
 
 The **loop is fixed**; every *decision* in it is an injected **role** (a plain callable satisfying a `Protocol`). v1 ships every role with a sensible default, so the simple path — `make_search_agent(sources)("query")` — just works. You turn capabilities on by swapping in richer roles.
 
-| Role           | Decides                                   | Default (no-LLM)                                 | Inject an LLM version to…                           |
-|----------------|-------------------------------------------|--------------------------------------------------|-----------------------------------------------------|
-| **Planner**    | decompose query → sub-tasks, pick sources | `single_subtask_planner` (one task, all sources) | split a query into parallel sub-goals               |
-| **Formulator** | sub-task → concrete search queries        | `identity_formulator` (verbatim)                 | rewrite / expand / HyDE (`make_llm_formulator`)     |
-| **Retriever**  | run one query against one source          | *injected at the leaf* (`ir.as_retriever`)       | add web / SQL / graph backends                      |
-| **Evaluator**  | relevance + sufficiency + **back-edge**   | `passthrough_evaluator` (keep all, stop)         | judge sufficiency & re-query (`make_llm_evaluator`) |
-| **Reranker**   | final cross-source ordering (fan-in)      | `rrf_reranker` (rank fusion)                     | weight sources, change fusion                       |
-| **Citer**      | confirm each result supports its use      | `identity_citer` (no-op)                         | *(generation/verification lives in `srag`)*         |
+| Role           | Decides                                   | Default (no-LLM)                                 | Inject an LLM version to…                                                                                                                                                                                              |
+|----------------|-------------------------------------------|--------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **Planner**    | decompose query → sub-tasks, pick sources | `single_subtask_planner` (one task, all sources) | split a query into parallel sub-goals                                                                                                                                                                                  |
+| **Formulator** | sub-task → concrete search queries        | `identity_formulator` (verbatim)                 | rewrite / expand / HyDE (`make_llm_formulator`)                                                                                                                                                                        |
+| **Retriever**  | run one query against one source          | *injected at the leaf* (`ir.as_retriever`)       | add web / SQL / graph backends                                                                                                                                                                                         |
+| **Evaluator**  | relevance + sufficiency + **back-edge**   | `passthrough_evaluator` (keep all, stop)         | judge sufficiency & re-query (`make_llm_evaluator`)                                                                                                                                                                    |
+| **Reranker**   | final cross-source ordering (fan-in)      | `rrf_reranker` (rank fusion)                     | weight sources, change fusion                                                                                                                                                                                          |
+| **Citer**      | confirm each result supports its use      | `identity_citer` (no-op)                         | `make_citer(verifier, *, claim_of, unsupported)`: pure-code check that each result’s evidence quote is in its text (`quote_verifier`, `make_overlap_verifier`); an NLI or LLM verifier plugs in at the `Verifier` seam |
 
 **`Budget`** bounds the loop (`max_rounds`, `max_sources_per_task`, `max_results_per_task`) — the safety net under the (harder) sufficiency decision.
 

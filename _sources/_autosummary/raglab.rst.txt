@@ -19,6 +19,11 @@
       rrf_reranker
       make_rrf_reranker
       identity_citer
+      cite_claims
+      evidence_claim_of
+      make_citer
+      make_overlap_verifier
+      quote_verifier
       make_llm_formulator
       make_llm_evaluator
       apply_gates
@@ -47,6 +52,8 @@
       RoundRecord
       RunLog
       SingleContextAgent
+      Citation
+      Verdict
    
 .. rubric:: Modules
 
@@ -56,6 +63,7 @@
 
    agent
    bench
+   citing
    judging
    llm
    memory

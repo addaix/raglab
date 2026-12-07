@@ -8,6 +8,7 @@
 - [raglab](raglab.html.md): &#96;raglab&#96; — the agentic-search / RAG orchestration layer on top of &#96;ir&#96;.
 - [raglab.agent](raglab.agent.html.md): The Composable Search Agent — roles wired by a control loop (ir_09).
 - [raglab.bench](raglab.bench.html.md): Cross-run benchmark: the instrument for purpose-indexed memory (raglab#15, item 4).
+- [raglab.citing](raglab.citing.html.md): Citer / Verifier as pure code: confirm that each result supports its use.
 - [raglab.judging](raglab.judging.html.md): Graded rubric judging — every candidate gets a level, three axes and evidence (raglab#8).
 - [raglab.llm](raglab.llm.html.md): LLM-backed roles — the Formulator and Evaluator (ir_09 §8 steps 1 &amp; 3).
 - [raglab.memory](raglab.memory.html.md): Purpose-indexed memory: what past runs found, kept per purpose (raglab#6, stage 0).

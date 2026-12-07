@@ -1,0 +1,29 @@
+raglab.citing
+=============
+
+.. automodule:: raglab.citing
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      Verifier
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      quote_verifier
+      make_overlap_verifier
+      evidence_claim_of
+      cite_claims
+      make_citer
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Verdict
+      Citation
+   

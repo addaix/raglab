@@ -1,36 +1,36 @@
 {
   "schema_version": 1,
-  "built_at": "2026-11-23T07:55:53Z",
+  "built_at": "2026-12-07T08:57:00Z",
   "package": {
     "name": "raglab",
-    "version": "0.2.13",
+    "version": "0.2.14",
     "display_name": "raglab",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "11b7e3444e639f490fdb8002593418c9f79a18b6",
-    "short_commit": "11b7e34",
+    "commit": "ece6103aa8fae66bbfc305d6035651ed471f0a45",
+    "short_commit": "ece6103",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/raglab",
-    "commit_url": "https://github.com/addaix/raglab/commit/11b7e3444e639f490fdb8002593418c9f79a18b6",
+    "commit_url": "https://github.com/addaix/raglab/commit/ece6103aa8fae66bbfc305d6035651ed471f0a45",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/raglab",
-    "sha": "11b7e3444e639f490fdb8002593418c9f79a18b6",
+    "sha": "ece6103aa8fae66bbfc305d6035651ed471f0a45",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "45134504971",
-    "run_url": "https://github.com/addaix/raglab/actions/runs/45134504971",
+    "run_id": "47784882791",
+    "run_url": "https://github.com/addaix/raglab/actions/runs/47784882791",
     "server_url": "https://github.com"
   },
   "tools": {
-    "epythet": "0.2.24",
+    "epythet": "0.2.26",
     "sphinx": "9.1.1",
     "docutils": "0.22.4",
     "python": "3.12.16"
@@ -55,16 +55,16 @@
     "docs_dir": "docsrc"
   },
   "site": {
-    "modules_documented": 8,
-    "objects_documented": 131
+    "modules_documented": 9,
+    "objects_documented": 146
   },
   "pypi": {
     "checked": true,
-    "latest": "0.2.13",
+    "latest": "0.2.14",
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/raglab && cd raglab\ngit checkout 11b7e3444e639f490fdb8002593418c9f79a18b6\npip install \"epythet==0.2.24\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/raglab && cd raglab\ngit checkout ece6103aa8fae66bbfc305d6035651ed471f0a45\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,

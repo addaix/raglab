@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=ba481074"></script>
+    <script src="../_static/documentation_options.js?v=71c180b9"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.2.13" />
+  <meta name="docsearch:version" content="0.2.14" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -322,6 +322,7 @@
 <li class="toctree-l1 current active has-children"><a aria-current="page" class="current reference internal" href="#">raglab</a><details open="open"><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
 <li class="toctree-l2"><a class="reference internal" href="raglab.agent.html">raglab.agent</a></li>
 <li class="toctree-l2"><a class="reference internal" href="raglab.bench.html">raglab.bench</a></li>
+<li class="toctree-l2"><a class="reference internal" href="raglab.citing.html">raglab.citing</a></li>
 <li class="toctree-l2"><a class="reference internal" href="raglab.judging.html">raglab.judging</a></li>
 <li class="toctree-l2"><a class="reference internal" href="raglab.llm.html">raglab.llm</a></li>
 <li class="toctree-l2"><a class="reference internal" href="raglab.memory.html">raglab.memory</a></li>
@@ -453,16 +454,31 @@ direction is one-way: <code class="docutils literal notranslate"><span class="pr
 <tr class="row-odd"><td><p><a class="reference internal" href="#raglab.identity_citer" title="raglab.identity_citer"><code class="xref py py-obj docutils literal notranslate"><span class="pre">identity_citer</span></code></a>(results)</p></td>
 <td><p>No-op citer (verification needs a generated claim — that lives in srag).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#raglab.make_llm_formulator" title="raglab.make_llm_formulator"><code class="xref py py-obj docutils literal notranslate"><span class="pre">make_llm_formulator</span></code></a>(*[, formulate, params])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#raglab.cite_claims" title="raglab.cite_claims"><code class="xref py py-obj docutils literal notranslate"><span class="pre">cite_claims</span></code></a>(claims, results, *[, verifier])</p></td>
+<td><p>Check every claim against every result (for the generation layer's use).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#raglab.evidence_claim_of" title="raglab.evidence_claim_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">evidence_claim_of</span></code></a>(result)</p></td>
+<td><p>Default claim: the result's <code class="docutils literal notranslate"><span class="pre">metadata['evidence_quote']</span></code>, if it has one.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#raglab.make_citer" title="raglab.make_citer"><code class="xref py py-obj docutils literal notranslate"><span class="pre">make_citer</span></code></a>([verifier, claim_of, ...])</p></td>
+<td><p>Build a <a class="reference internal" href="raglab.agent.html#raglab.agent.Citer" title="raglab.agent.Citer"><code class="xref py py-class docutils literal notranslate"><span class="pre">Citer</span></code></a> that verifies each result's claim.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#raglab.make_overlap_verifier" title="raglab.make_overlap_verifier"><code class="xref py py-obj docutils literal notranslate"><span class="pre">make_overlap_verifier</span></code></a>(*[, min_overlap, ...])</p></td>
+<td><p>A verifier: supported iff a sentence holds <code class="docutils literal notranslate"><span class="pre">min_overlap</span></code> of the claim's words.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#raglab.quote_verifier" title="raglab.quote_verifier"><code class="xref py py-obj docutils literal notranslate"><span class="pre">quote_verifier</span></code></a>(claim, result, *[, min_chars])</p></td>
+<td><p>Supported iff <em>claim</em> occurs verbatim in the result's text (normalised).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#raglab.make_llm_formulator" title="raglab.make_llm_formulator"><code class="xref py py-obj docutils literal notranslate"><span class="pre">make_llm_formulator</span></code></a>(*[, formulate, params])</p></td>
 <td><p>An LLM-backed raglab <a class="reference internal" href="raglab.agent.html#raglab.agent.Formulator" title="raglab.agent.Formulator"><code class="xref py py-class docutils literal notranslate"><span class="pre">Formulator</span></code></a>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#raglab.make_llm_evaluator" title="raglab.make_llm_evaluator"><code class="xref py py-obj docutils literal notranslate"><span class="pre">make_llm_evaluator</span></code></a>(*[, judge, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#raglab.make_llm_evaluator" title="raglab.make_llm_evaluator"><code class="xref py py-obj docutils literal notranslate"><span class="pre">make_llm_evaluator</span></code></a>(*[, judge, ...])</p></td>
 <td><p>An LLM-backed raglab <a class="reference internal" href="raglab.agent.html#raglab.agent.Evaluator" title="raglab.agent.Evaluator"><code class="xref py py-class docutils literal notranslate"><span class="pre">Evaluator</span></code></a> (turns on the back-edge).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#raglab.apply_gates" title="raglab.apply_gates"><code class="xref py py-obj docutils literal notranslate"><span class="pre">apply_gates</span></code></a>(proposed, content, *[, levels, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#raglab.apply_gates" title="raglab.apply_gates"><code class="xref py py-obj docutils literal notranslate"><span class="pre">apply_gates</span></code></a>(proposed, content, *[, levels, ...])</p></td>
 <td><p>The level a judge's proposal is allowed, after calibration and the gates.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#raglab.make_graded_rubric_evaluator" title="raglab.make_graded_rubric_evaluator"><code class="xref py py-obj docutils literal notranslate"><span class="pre">make_graded_rubric_evaluator</span></code></a>(*[, levels, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#raglab.make_graded_rubric_evaluator" title="raglab.make_graded_rubric_evaluator"><code class="xref py py-obj docutils literal notranslate"><span class="pre">make_graded_rubric_evaluator</span></code></a>(*[, levels, ...])</p></td>
 <td><p>An <a class="reference internal" href="raglab.agent.html#raglab.agent.Evaluator" title="raglab.agent.Evaluator"><code class="xref py py-class docutils literal notranslate"><span class="pre">Evaluator</span></code></a> that grades every candidate on a rubric.</p></td>
 </tr>
 </tbody>
@@ -528,6 +544,12 @@ direction is one-way: <code class="docutils literal notranslate"><span class="pr
 <tr class="row-odd"><td><p><a class="reference internal" href="#raglab.SingleContextAgent" title="raglab.SingleContextAgent"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SingleContextAgent</span></code></a>(sources[, planner, ...])</p></td>
 <td><p>One ReAct-style loop, sequential sub-tasks (ir_09 §7 — the cheap default).</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#raglab.Citation" title="raglab.Citation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Citation</span></code></a>(claim, artifact_id, verdict)</p></td>
+<td><p>One claim checked against one result.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#raglab.Verdict" title="raglab.Verdict"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Verdict</span></code></a>(supported[, evidence_quote, reason])</p></td>
+<td><p>A verifier's answer: supported or not, the span that shows it, and why not.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -536,6 +558,15 @@ direction is one-way: <code class="docutils literal notranslate"><span class="pr
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">raglab.</span></span><span class="sig-name descname"><span class="pre">Budget</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">max_rounds</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_sources_per_task</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">4</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_results_per_task</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">50</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/raglab/agent.html#Budget"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#raglab.Budget" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>Loop bounds: the safety net under the (harder) sufficiency decision.</p>
+<dl class="field-list simple">
+</dl>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="raglab.Citation">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">raglab.</span></span><span class="sig-name descname"><span class="pre">Citation</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">claim</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">artifact_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">verdict</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/raglab/citing.html#Citation"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#raglab.Citation" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>One claim checked against one result.</p>
 <dl class="field-list simple">
 </dl>
 </dd></dl>
@@ -922,6 +953,15 @@ or opt-in cross-source duplicate merging, use <a class="reference internal" href
 </dl>
 </dd></dl>
 
+<dl class="py class">
+<dt class="sig sig-object py" id="raglab.Verdict">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">raglab.</span></span><span class="sig-name descname"><span class="pre">Verdict</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">supported</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">evidence_quote</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reason</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/raglab/citing.html#Verdict"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#raglab.Verdict" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>A verifier’s answer: supported or not, the span that shows it, and why not.</p>
+<dl class="field-list simple">
+</dl>
+</dd></dl>
+
 <dl class="py function">
 <dt class="sig sig-object py" id="raglab.apply_gates">
 <span class="sig-prename descclassname"><span class="pre">raglab.</span></span><span class="sig-name descname"><span class="pre">apply_gates</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">proposed</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">content</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">levels</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('core',</span> <span class="pre">'strong',</span> <span class="pre">'uses-tools',</span> <span class="pre">'tangential',</span> <span class="pre">'none')</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unsupported_cap</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'tangential'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">require_evidence_quote</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">calibration_offset</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">min_quote_chars</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">8</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/raglab/judging.html#apply_gates"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#raglab.apply_gates" title="Link to this definition">#</a></dt>
@@ -961,6 +1001,30 @@ evaluator sees them. Kept as an explicit opt-in (<code class="docutils literal n
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="raglab.cite_claims">
+<span class="sig-prename descclassname"><span class="pre">raglab.</span></span><span class="sig-name descname"><span class="pre">cite_claims</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">claims</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">results</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">verifier</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">quote_verifier&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/raglab/citing.html#cite_claims"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#raglab.cite_claims" title="Link to this definition">#</a></dt>
+<dd><p>Check every claim against every result (for the generation layer’s use).</p>
+<p>A verifier that raises is recorded as unsupported with the error as reason,
+never guessed.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference internal" href="raglab.citing.html#raglab.citing.Citation" title="raglab.citing.Citation"><code class="xref py py-class docutils literal notranslate"><span class="pre">Citation</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="raglab.evidence_claim_of">
+<span class="sig-prename descclassname"><span class="pre">raglab.</span></span><span class="sig-name descname"><span class="pre">evidence_claim_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">result</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/raglab/citing.html#evidence_claim_of"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#raglab.evidence_claim_of" title="Link to this definition">#</a></dt>
+<dd><p>Default claim: the result’s <code class="docutils literal notranslate"><span class="pre">metadata['evidence_quote']</span></code>, if it has one.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="raglab.identity_citer">
 <span class="sig-prename descclassname"><span class="pre">raglab.</span></span><span class="sig-name descname"><span class="pre">identity_citer</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">results</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/raglab/agent.html#identity_citer"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#raglab.identity_citer" title="Link to this definition">#</a></dt>
 <dd><p>No-op citer (verification needs a generated claim — that lives in srag).</p>
@@ -994,6 +1058,22 @@ the agent accepts either, or any <code class="docutils literal notranslate"><spa
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Callable" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Callable</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/constants.html#Ellipsis" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">...</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<code class="xref py py-class docutils literal notranslate"><span class="pre">SearchHit</span></code>]]]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="raglab.make_citer">
+<span class="sig-prename descclassname"><span class="pre">raglab.</span></span><span class="sig-name descname"><span class="pre">make_citer</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">verifier</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">quote_verifier&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">claim_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">evidence_claim_of&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unsupported</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'drop'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">require_claim</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/raglab/citing.html#make_citer"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#raglab.make_citer" title="Link to this definition">#</a></dt>
+<dd><p>Build a <a class="reference internal" href="raglab.agent.html#raglab.agent.Citer" title="raglab.agent.Citer"><code class="xref py py-class docutils literal notranslate"><span class="pre">Citer</span></code></a> that verifies each result’s claim.</p>
+<p>Each result carries the verdict in <code class="docutils literal notranslate"><span class="pre">metadata['citation']</span></code>
+(<code class="docutils literal notranslate"><span class="pre">{'supported',</span> <span class="pre">'claim',</span> <span class="pre">'evidence_quote',</span> <span class="pre">'reason'}</span></code>). <code class="docutils literal notranslate"><span class="pre">unsupported</span></code>:
+<code class="docutils literal notranslate"><span class="pre">'drop'</span></code> removes failing results, <code class="docutils literal notranslate"><span class="pre">'flag'</span></code> and <code class="docutils literal notranslate"><span class="pre">'keep'</span></code> leave them in
+order (<code class="docutils literal notranslate"><span class="pre">'keep'</span></code> without annotating them). A result with no claim has nothing
+to verify: kept as is, or dropped when <code class="docutils literal notranslate"><span class="pre">require_claim</span></code>. Order is preserved.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Callable</span></code></a>[[<a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Sequence</span></code></a>[<code class="xref py py-class docutils literal notranslate"><span class="pre">SearchHit</span></code>]], <a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Sequence</span></code></a>[<code class="xref py py-class docutils literal notranslate"><span class="pre">SearchHit</span></code>]]</span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -1131,6 +1211,19 @@ empty — a formulator must never make retrieval worse than the raw sub-goal.</p
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="raglab.make_overlap_verifier">
+<span class="sig-prename descclassname"><span class="pre">raglab.</span></span><span class="sig-name descname"><span class="pre">make_overlap_verifier</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">min_overlap</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.6</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">min_words</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">2</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/raglab/citing.html#make_overlap_verifier"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#raglab.make_overlap_verifier" title="Link to this definition">#</a></dt>
+<dd><p>A verifier: supported iff a sentence holds <code class="docutils literal notranslate"><span class="pre">min_overlap</span></code> of the claim’s words.</p>
+<p>The best-matching sentence is the <code class="docutils literal notranslate"><span class="pre">evidence_quote</span></code>. Word sets are compared
+case-insensitively; a claim with fewer than <code class="docutils literal notranslate"><span class="pre">min_words</span></code> words is refused.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Callable</span></code></a>[[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <code class="xref py py-class docutils literal notranslate"><span class="pre">SearchHit</span></code>], <a class="reference internal" href="raglab.citing.html#raglab.citing.Verdict" title="raglab.citing.Verdict"><code class="xref py py-class docutils literal notranslate"><span class="pre">Verdict</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="raglab.make_rrf_reranker">
 <span class="sig-prename descclassname"><span class="pre">raglab.</span></span><span class="sig-name descname"><span class="pre">make_rrf_reranker</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">rrf_k</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">60</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">weights</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">identity</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/raglab/agent.html#make_rrf_reranker"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#raglab.make_rrf_reranker" title="Link to this definition">#</a></dt>
 <dd><p>A parametrized <a class="reference internal" href="#raglab.rrf_reranker" title="raglab.rrf_reranker"><code class="xref py py-func docutils literal notranslate"><span class="pre">rrf_reranker()</span></code></a> (per-source trust weights, <code class="docutils literal notranslate"><span class="pre">rrf_k</span></code>).</p>
@@ -1180,6 +1273,17 @@ output, so duck-typed hit objects raise at the tagging step.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="raglab.agent.html#raglab.agent.Judgement" title="raglab.agent.Judgement"><code class="xref py py-class docutils literal notranslate"><span class="pre">Judgement</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="raglab.quote_verifier">
+<span class="sig-prename descclassname"><span class="pre">raglab.</span></span><span class="sig-name descname"><span class="pre">quote_verifier</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">claim</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">result</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">min_chars</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/raglab/citing.html#quote_verifier"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#raglab.quote_verifier" title="Link to this definition">#</a></dt>
+<dd><p>Supported iff <em>claim</em> occurs verbatim in the result’s text (normalised).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="raglab.citing.html#raglab.citing.Verdict" title="raglab.citing.Verdict"><code class="xref py py-class docutils literal notranslate"><span class="pre">Verdict</span></code></a></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -1267,16 +1371,19 @@ is the explicit homogeneous-sources opt-in. The default fan-in is
 <tr class="row-even"><td><p><a class="reference internal" href="raglab.bench.html#module-raglab.bench" title="raglab.bench"><code class="xref py py-obj docutils literal notranslate"><span class="pre">bench</span></code></a></p></td>
 <td><p>Cross-run benchmark: the instrument for purpose-indexed memory (raglab#15, item 4).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="raglab.judging.html#module-raglab.judging" title="raglab.judging"><code class="xref py py-obj docutils literal notranslate"><span class="pre">judging</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="raglab.citing.html#module-raglab.citing" title="raglab.citing"><code class="xref py py-obj docutils literal notranslate"><span class="pre">citing</span></code></a></p></td>
+<td><p>Citer / Verifier as pure code: confirm that each result supports its use.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="raglab.judging.html#module-raglab.judging" title="raglab.judging"><code class="xref py py-obj docutils literal notranslate"><span class="pre">judging</span></code></a></p></td>
 <td><p>Graded rubric judging — every candidate gets a level, three axes and evidence (raglab#8).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="raglab.llm.html#module-raglab.llm" title="raglab.llm"><code class="xref py py-obj docutils literal notranslate"><span class="pre">llm</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="raglab.llm.html#module-raglab.llm" title="raglab.llm"><code class="xref py py-obj docutils literal notranslate"><span class="pre">llm</span></code></a></p></td>
 <td><p>LLM-backed roles — the Formulator and Evaluator (ir_09 §8 steps 1 &amp; 3).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="raglab.memory.html#module-raglab.memory" title="raglab.memory"><code class="xref py py-obj docutils literal notranslate"><span class="pre">memory</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="raglab.memory.html#module-raglab.memory" title="raglab.memory"><code class="xref py py-obj docutils literal notranslate"><span class="pre">memory</span></code></a></p></td>
 <td><p>Purpose-indexed memory: what past runs found, kept per purpose (raglab#6, stage 0).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="raglab.recipes.html#module-raglab.recipes" title="raglab.recipes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">recipes</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="raglab.recipes.html#module-raglab.recipes" title="raglab.recipes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">recipes</span></code></a></p></td>
 <td><p>Recipes: whole workflows composed from raglab's roles, ready to call.</p></td>
 </tr>
 </tbody>
@@ -1332,6 +1439,7 @@ is the explicit homogeneous-sources opt-in. The default fan-in is
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#raglab.Budget"><code class="docutils literal notranslate"><span class="pre">Budget</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#raglab.Citation"><code class="docutils literal notranslate"><span class="pre">Citation</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#raglab.Citer"><code class="docutils literal notranslate"><span class="pre">Citer</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#raglab.Evaluator"><code class="docutils literal notranslate"><span class="pre">Evaluator</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#raglab.ExtractionUnit"><code class="docutils literal notranslate"><span class="pre">ExtractionUnit</span></code></a><ul class="nav section-nav flex-column">
@@ -1374,17 +1482,23 @@ is the explicit homogeneous-sources opt-in. The default fan-in is
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#raglab.SubTask"><code class="docutils literal notranslate"><span class="pre">SubTask</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#raglab.Verdict"><code class="docutils literal notranslate"><span class="pre">Verdict</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#raglab.apply_gates"><code class="docutils literal notranslate"><span class="pre">apply_gates()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#raglab.arrival_order_cap"><code class="docutils literal notranslate"><span class="pre">arrival_order_cap()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#raglab.cite_claims"><code class="docutils literal notranslate"><span class="pre">cite_claims()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#raglab.evidence_claim_of"><code class="docutils literal notranslate"><span class="pre">evidence_claim_of()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#raglab.identity_citer"><code class="docutils literal notranslate"><span class="pre">identity_citer()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#raglab.identity_formulator"><code class="docutils literal notranslate"><span class="pre">identity_formulator()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#raglab.ir_sources"><code class="docutils literal notranslate"><span class="pre">ir_sources()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#raglab.make_citer"><code class="docutils literal notranslate"><span class="pre">make_citer()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#raglab.make_graded_rubric_evaluator"><code class="docutils literal notranslate"><span class="pre">make_graded_rubric_evaluator()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#raglab.make_llm_evaluator"><code class="docutils literal notranslate"><span class="pre">make_llm_evaluator()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#raglab.make_llm_formulator"><code class="docutils literal notranslate"><span class="pre">make_llm_formulator()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#raglab.make_overlap_verifier"><code class="docutils literal notranslate"><span class="pre">make_overlap_verifier()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#raglab.make_rrf_reranker"><code class="docutils literal notranslate"><span class="pre">make_rrf_reranker()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#raglab.make_search_agent"><code class="docutils literal notranslate"><span class="pre">make_search_agent()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#raglab.passthrough_evaluator"><code class="docutils literal notranslate"><span class="pre">passthrough_evaluator()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#raglab.quote_verifier"><code class="docutils literal notranslate"><span class="pre">quote_verifier()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#raglab.rank_fair_cap"><code class="docutils literal notranslate"><span class="pre">rank_fair_cap()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#raglab.rrf_reranker"><code class="docutils literal notranslate"><span class="pre">rrf_reranker()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#raglab.score_reranker"><code class="docutils literal notranslate"><span class="pre">score_reranker()</span></code></a></li>
