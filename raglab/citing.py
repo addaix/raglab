@@ -23,6 +23,13 @@ False
 >>> citer = make_citer(claim_of=lambda r: "fish swim")
 >>> citer([hit])
 []
+
+A *generated* answer is verified claim by claim (:func:`verify_answer`): a claim is
+supported iff at least one of the results the generator was given supports it.
+
+>>> report = verify_answer("Cats purr. Fish swim.", [hit], verifier=make_overlap_verifier(min_words=1))
+>>> [c.supported for c in report.checks], report.unsupported_rate
+([True, False], 0.5)
 """
 
 from __future__ import annotations
@@ -43,6 +50,10 @@ __all__ = [
     "evidence_claim_of",
     "cite_claims",
     "make_citer",
+    "ClaimCheck",
+    "AnswerReport",
+    "split_sentences",
+    "verify_answer",
 ]
 
 #: What to do with a result whose claim is not supported.
@@ -192,3 +203,79 @@ def make_citer(
         return out
 
     return citer
+
+
+@dataclass(frozen=True)
+class ClaimCheck:
+    """One generated claim and the results that support it (best evidence first-found)."""
+
+    claim: str
+    supporting: tuple[str, ...] = ()
+    evidence_quote: str = ""
+    reasons: tuple[str, ...] = ()
+
+    @property
+    def supported(self) -> bool:
+        return bool(self.supporting)
+
+
+@dataclass(frozen=True)
+class AnswerReport:
+    """Every claim of a generated answer, checked against the results it was given."""
+
+    checks: tuple[ClaimCheck, ...]
+
+    @property
+    def unsupported(self) -> tuple[ClaimCheck, ...]:
+        return tuple(c for c in self.checks if not c.supported)
+
+    @property
+    def unsupported_rate(self) -> float | None:
+        """Share of claims no result supports; ``None`` for an answer with no claim."""
+        return len(self.unsupported) / len(self.checks) if self.checks else None
+
+
+def split_sentences(text: str) -> list[str]:
+    """The default claim splitter: sentences (and lines) of the answer, empties dropped.
+
+    >>> split_sentences("One. Two!  Three")
+    ['One.', 'Two!', 'Three']
+    """
+    return [s.strip() for s in _SENTENCE.split(text) if s.strip()]
+
+
+def verify_answer(
+    answer: str | Sequence[str],
+    results: Sequence[Result],
+    *,
+    verifier: Verifier = quote_verifier,
+    splitter: Callable[[str], Sequence[str]] = split_sentences,
+    min_supporting: int = 1,
+) -> AnswerReport:
+    """Verify a generated answer against the results the generator was given.
+
+    ``answer`` is text, cut into claims by ``splitter`` (an injected seam: an LLM claim
+    decomposer plugs in here), or the claims already. A claim is supported iff at
+    least ``min_supporting`` results' verdicts support it; ``supporting`` names them.
+    A verifier that raises counts against the claim (:func:`cite_claims`). With no
+    results every claim is unsupported. Pure code: no model unless the injected
+    verifier or splitter is one.
+    """
+    claims = splitter(answer) if isinstance(answer, str) else list(answer)
+    if min_supporting < 1:
+        raise ValueError("min_supporting must be at least 1")
+    checks = []
+    for claim in claims:
+        cites = cite_claims([claim], results, verifier=verifier)
+        yes = [c for c in cites if c.verdict.supported]
+        checks.append(
+            ClaimCheck(
+                claim,
+                supporting=tuple(c.artifact_id for c in yes)
+                if len(yes) >= min_supporting
+                else (),
+                evidence_quote=yes[0].verdict.evidence_quote if yes else "",
+                reasons=tuple(c.verdict.reason for c in cites if not c.verdict.supported),
+            )
+        )
+    return AnswerReport(tuple(checks))
