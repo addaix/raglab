@@ -233,7 +233,11 @@ class ClaimCheck:
     def evidence_quote(self) -> str:
         """The first supporting result's quote ('' when unsupported)."""
         return next(
-            (c.verdict.evidence_quote for c in self.citations if c.verdict.supported and self.supported),
+            (
+                c.verdict.evidence_quote
+                for c in self.citations
+                if c.verdict.supported and self.supported
+            ),
             "",
         )
 
@@ -244,7 +248,9 @@ class ClaimCheck:
             return ()
         found = {c.artifact_id for c in self.citations if c.verdict.supported}
         if found:
-            return (f"{len(found)} of the {self.min_supporting} required results support it",)
+            return (
+                f"{len(found)} of the {self.min_supporting} required results support it",
+            )
         return tuple(c.verdict.reason for c in self.citations)
 
 
