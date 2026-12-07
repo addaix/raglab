@@ -140,7 +140,11 @@ def test_verify_answer_takes_claims_already_split_and_a_custom_splitter():
 def test_min_supporting_needs_that_many_results_and_validates():
     twin = _hit("a2", "Dogs bark loudly at dawn.")
     assert verify_answer(["dogs bark loudly"], [A, twin], min_supporting=2).checks[0].supporting == ("a", "a2")
-    assert not verify_answer(["dogs bark loudly"], [A], min_supporting=2).checks[0].supported
+    short = verify_answer(["dogs bark loudly"], [A, B], min_supporting=2).checks[0]
+    assert not short.supported and short.evidence_quote == ""
+    assert short.reasons == ("1 of the 2 required results support it",)
+    dup = [A, _hit("a", "Dogs bark loudly again.")]  # one artifact, two hits: still one result
+    assert verify_answer(["dogs bark loudly"], dup, min_supporting=2).checks[0].supporting == ()
     with pytest.raises(ValueError):
         verify_answer(["x"], [A], min_supporting=0)
 
@@ -158,3 +162,17 @@ def test_no_results_or_no_claims_and_a_failing_verifier_fail_closed():
 
 def test_split_sentences_drops_empties():
     assert split_sentences("One.  Two!\n\nThree") == ["One.", "Two!", "Three"]
+
+
+def test_results_may_be_a_one_pass_iterable_and_blank_claims_are_dropped():
+    report = verify_answer(["dogs bark", "cats purr", "  ", ""], (r for r in [A]))
+    assert [c.supported for c in report.checks] == [True, True]
+    assert [len(c.citations) for c in report.checks] == [1, 1]
+
+
+def test_min_supporting_is_checked_before_the_splitter_runs():
+    def splitter(text):
+        raise AssertionError("an LLM splitter must not be paid for first")
+
+    with pytest.raises(ValueError):
+        verify_answer("x", [A], splitter=splitter, min_supporting=0)

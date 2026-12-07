@@ -35,7 +35,7 @@ supported iff at least one of the results the generator was given supports it.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
 from typing import Any, Literal
 
@@ -207,16 +207,45 @@ def make_citer(
 
 @dataclass(frozen=True)
 class ClaimCheck:
-    """One generated claim and the results that support it (best evidence first-found)."""
+    """One generated claim, with the verdict of every result it was checked against.
+
+    ``supporting`` lists the supporting artifacts only when there are enough of them
+    (``min_supporting``); ``reasons`` says why it is unsupported otherwise.
+    """
 
     claim: str
-    supporting: tuple[str, ...] = ()
-    evidence_quote: str = ""
-    reasons: tuple[str, ...] = ()
+    citations: tuple[Citation, ...] = ()
+    min_supporting: int = 1
+
+    @property
+    def supporting(self) -> tuple[str, ...]:
+        """Distinct supporting artifact ids, in result order; empty unless enough support."""
+        ids = tuple(
+            dict.fromkeys(c.artifact_id for c in self.citations if c.verdict.supported)
+        )
+        return ids if len(ids) >= self.min_supporting else ()
 
     @property
     def supported(self) -> bool:
         return bool(self.supporting)
+
+    @property
+    def evidence_quote(self) -> str:
+        """The first supporting result's quote ('' when unsupported)."""
+        return next(
+            (c.verdict.evidence_quote for c in self.citations if c.verdict.supported and self.supported),
+            "",
+        )
+
+    @property
+    def reasons(self) -> tuple[str, ...]:
+        """Why the claim is unsupported (empty when supported)."""
+        if self.supported:
+            return ()
+        found = {c.artifact_id for c in self.citations if c.verdict.supported}
+        if found:
+            return (f"{len(found)} of the {self.min_supporting} required results support it",)
+        return tuple(c.verdict.reason for c in self.citations)
 
 
 @dataclass(frozen=True)
@@ -246,7 +275,7 @@ def split_sentences(text: str) -> list[str]:
 
 def verify_answer(
     answer: str | Sequence[str],
-    results: Sequence[Result],
+    results: Iterable[Result],
     *,
     verifier: Verifier = quote_verifier,
     splitter: Callable[[str], Sequence[str]] = split_sentences,
@@ -255,27 +284,27 @@ def verify_answer(
     """Verify a generated answer against the results the generator was given.
 
     ``answer`` is text, cut into claims by ``splitter`` (an injected seam: an LLM claim
-    decomposer plugs in here), or the claims already. A claim is supported iff at
-    least ``min_supporting`` results' verdicts support it; ``supporting`` names them.
-    A verifier that raises counts against the claim (:func:`cite_claims`). With no
-    results every claim is unsupported. Pure code: no model unless the injected
-    verifier or splitter is one.
+    decomposer plugs in here; the default splits after every full stop, so "Dr." ends
+    a claim), or the claims already; blank claims are dropped either way. A claim is
+    supported iff at least ``min_supporting`` *distinct* results (by artifact id) have a
+    supporting verdict; each :class:`ClaimCheck` keeps every verdict. A verifier that
+    raises counts against the claim (:func:`cite_claims`); no results means every claim
+    is unsupported. Pure code: no model unless the injected verifier or splitter is one.
+    The verifier sees one result at a time, so a claim that needs two results together
+    is not verifiable here.
     """
-    claims = splitter(answer) if isinstance(answer, str) else list(answer)
     if min_supporting < 1:
         raise ValueError("min_supporting must be at least 1")
-    checks = []
-    for claim in claims:
-        cites = cite_claims([claim], results, verifier=verifier)
-        yes = [c for c in cites if c.verdict.supported]
-        checks.append(
+    results = list(results)  # a generator must survive every claim
+    claims = splitter(answer) if isinstance(answer, str) else answer
+    return AnswerReport(
+        tuple(
             ClaimCheck(
                 claim,
-                supporting=tuple(c.artifact_id for c in yes)
-                if len(yes) >= min_supporting
-                else (),
-                evidence_quote=yes[0].verdict.evidence_quote if yes else "",
-                reasons=tuple(c.verdict.reason for c in cites if not c.verdict.supported),
+                tuple(cite_claims([claim], results, verifier=verifier)),
+                min_supporting,
             )
+            for claim in claims
+            if claim and claim.strip()
         )
-    return AnswerReport(tuple(checks))
+    )
