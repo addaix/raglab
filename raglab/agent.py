@@ -446,8 +446,8 @@ class SingleContextAgent:
     """One ReAct-style loop, sequential sub-tasks (ir_09 §7 — the cheap default).
 
     The loop is fixed; every *decision* is an injected role. Promotion to a
-    multi-agent orchestrator (ir_09 §7) swaps this class while keeping the same
-    role contracts. The **back-edge** is the single line ``current =
+    multi-agent orchestrator (ir_09 §7, :class:`raglab.multi.MultiAgentAgent`)
+    swaps only :meth:`_gather`, keeping the same role contracts. The **back-edge** is the single line ``current =
     judged.refinement`` in :meth:`_run_task` — that is what makes this an agent.
     """
 
@@ -465,11 +465,15 @@ class SingleContextAgent:
     def __call__(self, query: str | Query) -> list[Result]:
         """Run the agent for *query*; returns the final ranked, cited results."""
         q = query if isinstance(query, Query) else Query(text=query)
-        accumulated: list[Result] = []
-        for task in self.planner(q, self.sources):
-            accumulated.extend(self._run_task(task))
-        ranked = self.reranker(accumulated)
+        ranked = self.reranker(self._gather(self.planner(q, self.sources)))
         return list(self.citer(ranked))
+
+    def _gather(self, tasks: Sequence[SubTask]) -> list[Result]:
+        """Run every sub-task and pool what each kept: the step an orchestrator swaps."""
+        return [hit for task in tasks for hit in self._run_task(task)]
+
+    def _recall(self, purpose: str) -> Sequence[Result]:
+        return () if self.memory is None else self.memory.recall_hits(purpose)
 
     def _run_task(self, task: SubTask) -> list[Result]:
         # `kept` is what the evaluator judged relevant last round: governor-approved,
@@ -479,7 +483,7 @@ class SingleContextAgent:
         kept: list[Result] = []
         current = task
         limit = self.budget.max_results_per_task
-        if self.memory is not None and (recalled := self.memory.recall_hits(task.goal)):
+        if recalled := self._recall(task.goal):
             # the recall round: what past runs kept for this (or a related) purpose
             judged = self.evaluator(task, self.pool_cap(list(recalled), limit))
             kept = list(judged.relevant)
