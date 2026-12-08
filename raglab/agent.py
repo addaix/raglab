@@ -475,7 +475,11 @@ class SingleContextAgent:
     def _recall(self, purpose: str) -> Sequence[Result]:
         return () if self.memory is None else self.memory.recall_hits(purpose)
 
-    def _run_task(self, task: SubTask) -> list[Result]:
+    def _run_task(
+        self, task: SubTask, *, recalled: Sequence[Result] | None = None
+    ) -> list[Result]:
+        """One sub-task's loop. ``recalled`` is what memory holds for it, when the
+        caller already asked (``None``: ask here)."""
         # `kept` is what the evaluator judged relevant last round: governor-approved,
         # carried into the next round untouched. Only a round's *new* hits compete for
         # the rest of the budget (`pool_cap`), so a re-query can never evict a hit the
@@ -483,7 +487,9 @@ class SingleContextAgent:
         kept: list[Result] = []
         current = task
         limit = self.budget.max_results_per_task
-        if recalled := self._recall(task.goal):
+        if recalled is None:
+            recalled = self._recall(task.goal)
+        if recalled:
             # the recall round: what past runs kept for this (or a related) purpose
             judged = self.evaluator(task, self.pool_cap(list(recalled), limit))
             kept = list(judged.relevant)

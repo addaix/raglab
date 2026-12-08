@@ -28,7 +28,7 @@ from __future__ import annotations
 import threading
 from collections.abc import Callable, Iterable, Sequence
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from itertools import chain, zip_longest
 
 from .agent import Result, RoundRecord, SingleContextAgent, SubTask
@@ -63,7 +63,8 @@ def make_threaded_dispatch(*, max_workers: int | None = None) -> Dispatch:
     Opt-in because every role and retriever is then called from several threads at
     once: they must allow it (a ``sqlite3`` connection made in one thread, for one,
     does not). The agent itself serialises its ``run_log`` and ``memory`` calls.
-    The first subagent that raises propagates its error.
+    A subagent's error is raised once the others have finished (the first in task
+    order, as ``Executor.map`` does).
     """
 
     def dispatch(subagent, tasks):
@@ -78,12 +79,17 @@ class MultiAgentAgent(SingleContextAgent):
     """Fan the plan out to subagents, one per sub-task and source.
 
     Takes everything :class:`~raglab.agent.SingleContextAgent` takes, plus ``split``,
-    ``dispatch`` and ``max_subagents``. When the plan splits into more than
-    ``max_subagents``, they are taken from each planned sub-task in turn (so a late
-    sub-task is not the only one cut) and the rest are not run. ``budget`` bounds each
-    subagent separately: ``max_results_per_task`` is per subagent, and
-    ``max_sources_per_task`` bounds the sources one subagent sweeps, which with the
-    default split is one.
+    ``dispatch`` and ``max_subagents``. A planned sub-task is first narrowed to the
+    registered sources, at most ``budget.max_sources_per_task`` of them (as in the
+    single loop), then split. When the plan splits into more than ``max_subagents``,
+    they are taken from each planned sub-task in turn (so a late sub-task is not the
+    only one cut) and the rest are not run. ``max_rounds`` and ``max_results_per_task``
+    bound each subagent separately.
+
+    A ``memory`` is read once per goal, before any subagent starts, so that a subagent
+    never recalls what a sibling just kept; each one is offered the recalled hits of
+    its own sources (by ``hit.source``: a hit stamped with a name that is not a source
+    of the plan is not offered).
     """
 
     split: Splitter = split_by_source
@@ -93,16 +99,42 @@ class MultiAgentAgent(SingleContextAgent):
         default_factory=threading.Lock, init=False, repr=False, compare=False
     )
 
-    def _gather(self, tasks: Sequence[SubTask]) -> list[Result]:
-        skipped = object()
-        turns = zip_longest(*map(self.split, tasks), fillvalue=skipped)
-        subtasks = [t for t in chain.from_iterable(turns) if t is not skipped]
-        kept = self.dispatch(self._run_task, subtasks[: max(0, self.max_subagents)])
-        return list(chain.from_iterable(kept))
+    def __post_init__(self):
+        if self.max_subagents < 1:
+            raise ValueError(f"max_subagents must be at least 1: {self.max_subagents}")
 
-    def _recall(self, purpose: str) -> Sequence[Result]:
-        with self._lock:
-            return super()._recall(purpose)
+    def __getstate__(self):
+        return {k: v for k, v in vars(self).items() if k != "_lock"}
+
+    def __setstate__(self, state):
+        vars(self).update(state, _lock=threading.Lock())
+
+    def _subtasks(self, tasks: Sequence[SubTask]) -> list[SubTask]:
+        """What the subagents will run: the plan, narrowed, split and capped."""
+
+        def parts(task):
+            known = tuple(s for s in task.sources if s in self.sources)
+            narrowed = replace(task, sources=known[: self.budget.max_sources_per_task])
+            # a task that splits into nothing still gets its (empty) round on record
+            return self.split(narrowed) or [narrowed]
+
+        skipped = object()
+        turns = zip_longest(*map(parts, tasks), fillvalue=skipped)
+        subtasks = [t for t in chain.from_iterable(turns) if t is not skipped]
+        return subtasks[: self.max_subagents]
+
+    def _gather(self, tasks: Sequence[SubTask]) -> list[Result]:
+        subtasks = self._subtasks(tasks)
+        recalled = {
+            goal: list(self._recall(goal))
+            for goal in dict.fromkeys(t.goal for t in subtasks)
+        }
+
+        def subagent(task: SubTask) -> list[Result]:
+            offered = [h for h in recalled[task.goal] if h.source in task.sources]
+            return self._run_task(task, recalled=offered)
+
+        return list(chain.from_iterable(self.dispatch(subagent, subtasks)))
 
     def _record(self, record: RoundRecord) -> None:
         with self._lock:

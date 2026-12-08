@@ -1,11 +1,15 @@
 """MultiAgentAgent: the fan-out seams, exercised with fake retrievers and roles."""
 
+import copy
 import threading
+
+import pytest
 
 from raglab import (
     Budget,
     Judgement,
     MultiAgentAgent,
+    PurposeStore,
     Result,
     SingleContextAgent,
     SubTask,
@@ -112,3 +116,57 @@ def test_split_and_dispatch_are_replaceable():
     assert _ids(agent("q")) == ["a-1", "b-1"]
     assert seen == [SubTask(goal="q", sources=("a", "b"))]
     assert split_by_source(seen[0])[1] == SubTask(goal="q", sources=("b",))
+
+
+def test_a_subagent_never_recalls_what_a_sibling_just_kept():
+    calls = []
+    store = PurposeStore()
+    agent = MultiAgentAgent(sources={n: _source(n, calls) for n in "abc"}, memory=store)
+    assert _ids(agent("q")) == ["a-1", "b-1", "c-1"]
+    assert [name for name, _ in calls] == ["a", "b", "c"]
+
+
+def test_each_subagent_is_offered_only_its_own_recalled_hits():
+    pools = []
+
+    def evaluator(task, results):
+        pools.append(_ids(results))
+        return _keep_all(task, results)
+
+    calls = []
+    store = PurposeStore()
+    sources = {n: _source(n, calls) for n in "ab"}
+    MultiAgentAgent(sources=sources, memory=store)("q")
+    calls.clear()
+    hits = MultiAgentAgent(sources=sources, memory=store, evaluator=evaluator)("q")
+    assert pools == [["a-1"], ["b-1"]] and calls == []
+    assert _ids(hits) == ["a-1", "b-1"]
+
+
+def test_unknown_sources_take_no_slot_and_the_source_budget_holds():
+    calls = []
+
+    def planner(query, sources):
+        return [SubTask(goal="q", sources=("ghost", "a", "b", "c"))]
+
+    agent = MultiAgentAgent(
+        sources={n: _source(n, calls) for n in "abc"},
+        planner=planner,
+        budget=Budget(max_sources_per_task=2),
+        max_subagents=2,
+    )
+    assert _ids(agent("q")) == ["a-1", "b-1"]
+
+
+def test_a_task_with_no_usable_source_is_still_on_record():
+    log = []
+    agent = MultiAgentAgent(sources={}, run_log=log.append)
+    assert agent("q") == [] and [r.sources for r in log] == [()]
+
+
+def test_it_copies_and_refuses_a_cap_below_one():
+    agent = MultiAgentAgent(sources={})
+    clone = copy.deepcopy(agent)
+    assert clone("q") == []
+    with pytest.raises(ValueError):
+        MultiAgentAgent(sources={}, max_subagents=0)
