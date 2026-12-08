@@ -1,4 +1,4 @@
-> built 2026-12-07 10:01 UTC from 05813c2 (main) · raglab 0.2.15. Details: build_info.json
+> built 2026-12-08 09:27 UTC from 4b9df62 (main) · raglab 0.2.16. Details: build_info.json
 
 # index.html.md
 
@@ -219,13 +219,19 @@ Where it sits in the ecosystem: **`raglab` → `ir` → {`ef`, `vd`}** — `ir` 
 
 ## Status & roadmap
 
-Shipped at **0.2.4**: the `SingleContextAgent` control loop with the back-edge, all six role Protocols, the no-LLM defaults, the LLM Formulator + Evaluator, and the RRF cross-source fan-in reranker. The roles, value types, and loop are stable; richer strategies are added behind the same contracts.
+Shipped: the `SingleContextAgent` control loop with the back-edge, the role Protocols, the no-LLM defaults, the LLM Formulator and Evaluator, the RRF cross-source fan-in, the budget governor and run-log, the purpose store (`raglab.memory`), claim verification (`raglab.citing`) and `MultiAgentAgent`. The roles, value types and loop are stable; richer strategies are added behind the same contracts.
 
-The living roadmap is **[issue #2](https://github.com/addaix/raglab/issues/2)** (Composable Search Agent on ir, the *ir_09* reference design). Not yet built:
+`MultiAgentAgent` runs one subagent (the same loop) per sub-task and source, and merges what they keep with the same reranker. It calls an LLM role once per subagent, so it costs more than the single loop; use it for broad queries.
 
-- **Budget governor refinements** — the per-task results cap currently truncates in arrival order rather than by rank ([#5](https://github.com/addaix/raglab/issues/5)); termination as a separately injected policy is planned.
-- **PurposeStore** — persistent, purpose-indexed memory overlay ([#6](https://github.com/addaix/raglab/issues/6)). There is no cross-run memory today.
-- **`MultiAgentAgent`** — one subagent per sub-task/source (breadth-first, ~15× cost); promotion swaps only the orchestrator, keeping role contracts identical.
+```python
+from raglab import MultiAgentAgent, make_threaded_dispatch
+
+agent = MultiAgentAgent(sources=sources, evaluator=evaluator, max_subagents=8)
+# concurrent subagents, when your retrievers and roles are thread-safe:
+agent = MultiAgentAgent(sources=sources, dispatch=make_threaded_dispatch())
+```
+
+The living roadmap is **[issue #2](https://github.com/addaix/raglab/issues/2)** (Composable Search Agent on ir, the *ir_09* reference design).
 
 ---
 
@@ -408,8 +414,8 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 One ReAct-style loop, sequential sub-tasks (ir_09 §7 — the cheap default).
 
 The loop is fixed; every *decision* is an injected role. Promotion to a
-multi-agent orchestrator (ir_09 §7) swaps this class while keeping the same
-role contracts. The **back-edge** is the single line `current =
+multi-agent orchestrator (ir_09 §7, [`raglab.multi.MultiAgentAgent`](_autosummary/raglab.multi.html.md#raglab.multi.MultiAgentAgent))
+swaps only `_gather()`, keeping the same role contracts. The **back-edge** is the single line `current =
 judged.refinement` in `_run_task()` — that is what makes this an agent.
 
 #### citer()
@@ -1003,8 +1009,10 @@ Inject an LLM `formulator` (query rewrite/HyDE) and `evaluator` (sufficiency
 
 ### Functions
 
-| [`rank_fair_cap`](_autosummary/raglab.html.md#raglab.rank_fair_cap)(results, limit)                     | Keep at most `limit` hits, taking the best of each source in turn (the default).                                                 |
+| [`split_by_source`](_autosummary/raglab.html.md#raglab.split_by_source)(task)                             | One sub-task per source of *task*, all with its goal (the default split).                                                        |
 |----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------|
+| [`make_threaded_dispatch`](_autosummary/raglab.html.md#raglab.make_threaded_dispatch)(\*[, max_workers])         | A `Dispatch` running subagents concurrently in threads.                                                                          |
+| [`rank_fair_cap`](_autosummary/raglab.html.md#raglab.rank_fair_cap)(results, limit)                     | Keep at most `limit` hits, taking the best of each source in turn (the default).                                                 |
 | [`arrival_order_cap`](_autosummary/raglab.html.md#raglab.arrival_order_cap)(results, limit)                 | Keep the first `limit` hits in arrival order (source order x query order).                                                       |
 | [`make_search_agent`](_autosummary/raglab.html.md#raglab.make_search_agent)(sources, \*[, planner, ...])    | Build a [`SingleContextAgent`](_autosummary/raglab.html.md#raglab.SingleContextAgent) over *sources* with smart defaults.                  |
 | [`ir_sources`](_autosummary/raglab.html.md#raglab.ir_sources)(\*names, \*\*search_defaults)          | A source registry `{name: Retriever}` backed by named `ir` corpora.                                                              |
@@ -1029,8 +1037,9 @@ Inject an LLM `formulator` (query rewrite/HyDE) and `evaluator` (sufficiency
 
 ### Classes
 
-| [`Query`](_autosummary/raglab.html.md#raglab.Query)(text[, constraints])                       | A user intent: free text plus optional structured constraints.                                                    |
+| [`MultiAgentAgent`](_autosummary/raglab.html.md#raglab.MultiAgentAgent)(sources[, planner, ...])         | Fan the plan out to subagents, one per sub-task and source.                                                       |
 |---------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------|
+| [`Query`](_autosummary/raglab.html.md#raglab.Query)(text[, constraints])                       | A user intent: free text plus optional structured constraints.                                                    |
 | [`SubTask`](_autosummary/raglab.html.md#raglab.SubTask)(goal, sources)                           | A planner's unit of work: a sub-goal bound to a set of registered sources.                                        |
 | [`LowLevelQuery`](_autosummary/raglab.html.md#raglab.LowLevelQuery)(source, query[, params])           | One concrete query against one source.                                                                            |
 | [`Judgement`](_autosummary/raglab.html.md#raglab.Judgement)(relevant, sufficient[, ...])           | An evaluator's verdict over a round's results.                                                                    |
@@ -1199,6 +1208,36 @@ Opt-in (`SingleContextAgent.memory` defaults to `None`). Before sweeping a
 sub-task, the agent offers the recalled hits to the evaluator; if they are
 sufficient, it does not sweep. [`raglab.memory.PurposeStore`](_autosummary/raglab.memory.html.md#raglab.memory.PurposeStore) is one.
 
+### *class* raglab.MultiAgentAgent(sources, planner=<function single_subtask_planner>, formulator=<function identity_formulator>, evaluator=<function passthrough_evaluator>, reranker=<function rrf_reranker>, citer=<function identity_citer>, budget=Budget(), pool_cap=<function rank_fair_cap>, run_log=None, memory=None, split=<function split_by_source>, dispatch=<class 'map'>, max_subagents=8)
+
+Bases: [`SingleContextAgent`](_autosummary/raglab.agent.html.md#raglab.agent.SingleContextAgent)
+
+Fan the plan out to subagents, one per sub-task and source.
+
+Takes everything [`SingleContextAgent`](_autosummary/raglab.agent.html.md#raglab.agent.SingleContextAgent) takes, plus `split`,
+`dispatch` and `max_subagents`. A planned sub-task is first narrowed to the
+registered sources, at most `budget.max_sources_per_task` of them (as in the
+single loop), then split. When the plan splits into more than `max_subagents`,
+they are taken from each planned sub-task in turn (so a late sub-task is not the
+only one cut) and the rest are not run. `max_rounds` and `max_results_per_task`
+bound each subagent separately.
+
+A `memory` is read once per goal, before any subagent starts, so that a subagent
+never recalls what a sibling just kept; each one is offered the recalled hits of
+its own sources (by `hit.source`: a hit stamped with a name that is not a source
+of the plan is not offered).
+
+#### dispatch
+
+alias of `map`
+
+#### split()
+
+One sub-task per source of *task*, all with its goal (the default split).
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`SubTask`](_autosummary/raglab.agent.html.md#raglab.agent.SubTask)]
+
 ### *class* raglab.Planner(\*args, \*\*kwargs)
 
 Bases: [`Protocol`](https://docs.python.org/3/library/typing.html#typing.Protocol)
@@ -1317,8 +1356,8 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 One ReAct-style loop, sequential sub-tasks (ir_09 §7 — the cheap default).
 
 The loop is fixed; every *decision* is an injected role. Promotion to a
-multi-agent orchestrator (ir_09 §7) swaps this class while keeping the same
-role contracts. The **back-edge** is the single line `current =
+multi-agent orchestrator (ir_09 §7, [`raglab.multi.MultiAgentAgent`](_autosummary/raglab.multi.html.md#raglab.multi.MultiAgentAgent))
+swaps only `_gather()`, keeping the same role contracts. The **back-edge** is the single line `current =
 judged.refinement` in `_run_task()` — that is what makes this an agent.
 
 #### citer()
@@ -1646,6 +1685,19 @@ output, so duck-typed hit objects raise at the tagging step.
 * **Return type:**
   [`SingleContextAgent`](_autosummary/raglab.agent.html.md#raglab.agent.SingleContextAgent)
 
+### raglab.make_threaded_dispatch(, max_workers=None)
+
+A `Dispatch` running subagents concurrently in threads.
+
+Opt-in because every role and retriever is then called from several threads at
+once: they must allow it (a `sqlite3` connection made in one thread, for one,
+does not). The agent itself serialises its `run_log` and `memory` calls.
+A subagent’s error is raised once the others have finished (the first in task
+order, as `Executor.map` does).
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`SubTask`](_autosummary/raglab.agent.html.md#raglab.agent.SubTask)], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[`SearchHit`]], [`Sequence`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[`SubTask`](_autosummary/raglab.agent.html.md#raglab.agent.SubTask)]], [`Iterable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[`SearchHit`]]]
+
 ### raglab.passthrough_evaluator(task, results)
 
 Pass-through critic: keep everything, declare sufficient, never re-query.
@@ -1723,6 +1775,13 @@ Trivial planner: one sub-task over *all* registered sources, no decomposition.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`SubTask`](_autosummary/raglab.agent.html.md#raglab.agent.SubTask)]
 
+### raglab.split_by_source(task)
+
+One sub-task per source of *task*, all with its goal (the default split).
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`SubTask`](_autosummary/raglab.agent.html.md#raglab.agent.SubTask)]
+
 ### raglab.split_sentences(text)
 
 The default claim splitter: sentences (and lines) of the answer, empties dropped.
@@ -1761,6 +1820,7 @@ is not verifiable here.
 | [`judging`](_autosummary/raglab.judging.html.md#module-raglab.judging) | Graded rubric judging — every candidate gets a level, three axes and evidence (raglab#8). |
 | [`llm`](_autosummary/raglab.llm.html.md#module-raglab.llm)         | LLM-backed roles — the Formulator and Evaluator (ir_09 §8 steps 1 & 3).                   |
 | [`memory`](_autosummary/raglab.memory.html.md#module-raglab.memory)   | Purpose-indexed memory: what past runs found, kept per purpose (raglab#6, stage 0).       |
+| [`multi`](_autosummary/raglab.multi.html.md#module-raglab.multi)     | Multi-agent orchestration: one subagent per sub-task and source (ir_09 §7).               |
 | [`recipes`](_autosummary/raglab.recipes.html.md#module-raglab.recipes) | Recipes: whole workflows composed from raglab's roles, ready to call.                     |
 
 
@@ -2213,6 +2273,116 @@ ADD new artifacts; UPDATE (replace with the newer unit) those already kept.
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`ExtractionUnit`](_autosummary/raglab.memory.html.md#raglab.memory.ExtractionUnit)]
 
 
+# _autosummary/raglab.multi.html.md
+
+# raglab.multi
+
+Multi-agent orchestration: one subagent per sub-task and source (ir_09 §7).
+
+[`MultiAgentAgent`](_autosummary/raglab.multi.html.md#raglab.multi.MultiAgentAgent) is a [`SingleContextAgent`](_autosummary/raglab.agent.html.md#raglab.agent.SingleContextAgent) with another
+way of running the plan. Each *subagent* is the same loop (formulate, retrieve,
+evaluate, back-edge) over its own narrower sub-task, with its own pool and its own
+[`Budget`](_autosummary/raglab.agent.html.md#raglab.agent.Budget); the fan-in reranker and citer are unchanged. The two
+things that make it “multi” are injected:
+
+- `split` turns one planned sub-task into the sub-tasks given to subagents
+  (default: one per source);
+- `dispatch` runs the subagents (default: in turn, in this thread;
+  [`make_threaded_dispatch()`](_autosummary/raglab.multi.html.md#raglab.multi.make_threaded_dispatch) runs them concurrently).
+
+It costs more than the single loop: an LLM formulator or evaluator is called once per
+subagent per round instead of once per round (ir_09 §7 puts agentic fan-out near 15x
+the tokens of a chat). Use it when a query is broad enough to pay for that.
+
+```pycon
+>>> from raglab import Result
+>>> def source(name):
+...     return lambda query, **kwargs: [Result(name, "k", 1.0, query)]
+>>> agent = MultiAgentAgent(sources={n: source(n) for n in ("a", "b")})
+>>> sorted(hit.artifact_id for hit in agent("q"))
+['a', 'b']
+```
+
+### Module Attributes
+
+| [`Splitter`](_autosummary/raglab.multi.html.md#raglab.multi.Splitter)   | `planned sub-task -> the sub-tasks its subagents run`                    |
+|-------------------------------------------------------------|--------------------------------------------------------------------------|
+| [`Dispatch`](_autosummary/raglab.multi.html.md#raglab.multi.Dispatch)   | `(subagent, sub-tasks) -> what each kept, in the order of the sub-tasks` |
+
+### Functions
+
+| [`split_by_source`](_autosummary/raglab.multi.html.md#raglab.multi.split_by_source)(task)                     | One sub-task per source of *task*, all with its goal (the default split).                              |
+|--------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------|
+| [`make_threaded_dispatch`](_autosummary/raglab.multi.html.md#raglab.multi.make_threaded_dispatch)(\*[, max_workers]) | A [`Dispatch`](_autosummary/raglab.multi.html.md#raglab.multi.Dispatch) running subagents concurrently in threads. |
+
+### Classes
+
+| [`MultiAgentAgent`](_autosummary/raglab.multi.html.md#raglab.multi.MultiAgentAgent)(sources[, planner, ...])   | Fan the plan out to subagents, one per sub-task and source.   |
+|---------------------------------------------------------------------------------------------|---------------------------------------------------------------|
+
+### raglab.multi.Dispatch
+
+`(subagent, sub-tasks) -> what each kept, in the order of the sub-tasks`
+
+alias of [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`SubTask`](_autosummary/raglab.agent.html.md#raglab.agent.SubTask)], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[`SearchHit`]], [`Sequence`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[`SubTask`](_autosummary/raglab.agent.html.md#raglab.agent.SubTask)]], [`Iterable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[`SearchHit`]]]
+
+### *class* raglab.multi.MultiAgentAgent(sources, planner=<function single_subtask_planner>, formulator=<function identity_formulator>, evaluator=<function passthrough_evaluator>, reranker=<function rrf_reranker>, citer=<function identity_citer>, budget=Budget(), pool_cap=<function rank_fair_cap>, run_log=None, memory=None, split=<function split_by_source>, dispatch=<class 'map'>, max_subagents=8)
+
+Bases: [`SingleContextAgent`](_autosummary/raglab.agent.html.md#raglab.agent.SingleContextAgent)
+
+Fan the plan out to subagents, one per sub-task and source.
+
+Takes everything [`SingleContextAgent`](_autosummary/raglab.agent.html.md#raglab.agent.SingleContextAgent) takes, plus `split`,
+`dispatch` and `max_subagents`. A planned sub-task is first narrowed to the
+registered sources, at most `budget.max_sources_per_task` of them (as in the
+single loop), then split. When the plan splits into more than `max_subagents`,
+they are taken from each planned sub-task in turn (so a late sub-task is not the
+only one cut) and the rest are not run. `max_rounds` and `max_results_per_task`
+bound each subagent separately.
+
+A `memory` is read once per goal, before any subagent starts, so that a subagent
+never recalls what a sibling just kept; each one is offered the recalled hits of
+its own sources (by `hit.source`: a hit stamped with a name that is not a source
+of the plan is not offered).
+
+#### dispatch
+
+alias of `map`
+
+#### split()
+
+One sub-task per source of *task*, all with its goal (the default split).
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`SubTask`](_autosummary/raglab.agent.html.md#raglab.agent.SubTask)]
+
+### raglab.multi.Splitter
+
+`planned sub-task -> the sub-tasks its subagents run`
+
+alias of [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`SubTask`](_autosummary/raglab.agent.html.md#raglab.agent.SubTask)], [`Sequence`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[`SubTask`](_autosummary/raglab.agent.html.md#raglab.agent.SubTask)]]
+
+### raglab.multi.make_threaded_dispatch(, max_workers=None)
+
+A [`Dispatch`](_autosummary/raglab.multi.html.md#raglab.multi.Dispatch) running subagents concurrently in threads.
+
+Opt-in because every role and retriever is then called from several threads at
+once: they must allow it (a `sqlite3` connection made in one thread, for one,
+does not). The agent itself serialises its `run_log` and `memory` calls.
+A subagent’s error is raised once the others have finished (the first in task
+order, as `Executor.map` does).
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`SubTask`](_autosummary/raglab.agent.html.md#raglab.agent.SubTask)], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[`SearchHit`]], [`Sequence`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[`SubTask`](_autosummary/raglab.agent.html.md#raglab.agent.SubTask)]], [`Iterable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[`SearchHit`]]]
+
+### raglab.multi.split_by_source(task)
+
+One sub-task per source of *task*, all with its goal (the default split).
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`SubTask`](_autosummary/raglab.agent.html.md#raglab.agent.SubTask)]
+
+
 # _autosummary/raglab.recipes.corpus_labeling.html.md
 
 # raglab.recipes.corpus_labeling
@@ -2363,7 +2533,7 @@ Label `corpus` for each of `facets` with a graded judge; see the module.
 
 # About this build
 
-This documentation was built on **2026-12-07 10:01 UTC** from commit <a href="https://github.com/addaix/raglab/commit/05813c273079f9b4906edbcad48e5feb4212cb1d"><code>05813c2</code></a> on branch <code>main</code>, for **raglab 0.2.15** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-08 09:27 UTC** from commit <a href="https://github.com/addaix/raglab/commit/4b9df62f9a1b4c580f1a6f9b23a09ac340743808"><code>4b9df62</code></a> on branch <code>main</code>, for **raglab 0.2.16** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -2372,7 +2542,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/raglab/commit/05813c273079f9b4906edbcad48e5feb4212cb1d"><code>05813c273079f9b4906edbcad48e5feb4212cb1d</code></a> |
+| Commit              | <a href="https://github.com/addaix/raglab/commit/4b9df62f9a1b4c580f1a6f9b23a09ac340743808"><code>4b9df62f9a1b4c580f1a6f9b23a09ac340743808</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -2383,9 +2553,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/raglab</code>                                                                 |
-| Run          | <a href="https://github.com/addaix/raglab/actions/runs/47795583515">47795583515</a>        |
+| Run          | <a href="https://github.com/addaix/raglab/actions/runs/48029304400">48029304400</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>05813c273079f9b4906edbcad48e5feb4212cb1d</code> (in the history of the built commit) |
+| Event commit | <code>4b9df62f9a1b4c580f1a6f9b23a09ac340743808</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -2410,13 +2580,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/raglab/0.2.15/">0.2.15</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/raglab/0.2.16/">0.2.16</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/raglab && cd raglab
-git checkout 05813c273079f9b4906edbcad48e5feb4212cb1d
+git checkout 4b9df62f9a1b4c580f1a6f9b23a09ac340743808
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -1,0 +1,26 @@
+raglab.multi
+============
+
+.. automodule:: raglab.multi
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      Splitter
+      Dispatch
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      split_by_source
+      make_threaded_dispatch
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      MultiAgentAgent
+   

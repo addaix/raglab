@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-07T10:01:19Z",
+  "built_at": "2026-12-08T09:27:22Z",
   "package": {
     "name": "raglab",
-    "version": "0.2.15",
+    "version": "0.2.16",
     "display_name": "raglab",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "05813c273079f9b4906edbcad48e5feb4212cb1d",
-    "short_commit": "05813c2",
+    "commit": "4b9df62f9a1b4c580f1a6f9b23a09ac340743808",
+    "short_commit": "4b9df62",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/raglab",
-    "commit_url": "https://github.com/addaix/raglab/commit/05813c273079f9b4906edbcad48e5feb4212cb1d",
+    "commit_url": "https://github.com/addaix/raglab/commit/4b9df62f9a1b4c580f1a6f9b23a09ac340743808",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/raglab",
-    "sha": "05813c273079f9b4906edbcad48e5feb4212cb1d",
+    "sha": "4b9df62f9a1b4c580f1a6f9b23a09ac340743808",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "47795583515",
-    "run_url": "https://github.com/addaix/raglab/actions/runs/47795583515",
+    "run_id": "48029304400",
+    "run_url": "https://github.com/addaix/raglab/actions/runs/48029304400",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -55,16 +55,16 @@
     "docs_dir": "docsrc"
   },
   "site": {
-    "modules_documented": 9,
-    "objects_documented": 162
+    "modules_documented": 10,
+    "objects_documented": 174
   },
   "pypi": {
     "checked": true,
-    "latest": "0.2.15",
+    "latest": "0.2.16",
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/raglab && cd raglab\ngit checkout 05813c273079f9b4906edbcad48e5feb4212cb1d\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/raglab && cd raglab\ngit checkout 4b9df62f9a1b4c580f1a6f9b23a09ac340743808\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,

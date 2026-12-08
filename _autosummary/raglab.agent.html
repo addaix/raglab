@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=d5b904a0"></script>
+    <script src="../_static/documentation_options.js?v=e2418eca"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.2.15" />
+  <meta name="docsearch:version" content="0.2.16" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -326,6 +326,7 @@
 <li class="toctree-l2"><a class="reference internal" href="raglab.judging.html">raglab.judging</a></li>
 <li class="toctree-l2"><a class="reference internal" href="raglab.llm.html">raglab.llm</a></li>
 <li class="toctree-l2"><a class="reference internal" href="raglab.memory.html">raglab.memory</a></li>
+<li class="toctree-l2"><a class="reference internal" href="raglab.multi.html">raglab.multi</a></li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="raglab.recipes.html">raglab.recipes</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
 <li class="toctree-l3"><a class="reference internal" href="raglab.recipes.corpus_labeling.html">raglab.recipes.corpus_labeling</a></li>
 </ul>
@@ -635,8 +636,8 @@ a <em>pointer + snippet</em> (<code class="docutils literal notranslate"><span c
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>One ReAct-style loop, sequential sub-tasks (ir_09 §7 — the cheap default).</p>
 <p>The loop is fixed; every <em>decision</em> is an injected role. Promotion to a
-multi-agent orchestrator (ir_09 §7) swaps this class while keeping the same
-role contracts. The <strong>back-edge</strong> is the single line <code class="docutils literal notranslate"><span class="pre">current</span> <span class="pre">=</span>
+multi-agent orchestrator (ir_09 §7, <a class="reference internal" href="raglab.multi.html#raglab.multi.MultiAgentAgent" title="raglab.multi.MultiAgentAgent"><code class="xref py py-class docutils literal notranslate"><span class="pre">raglab.multi.MultiAgentAgent</span></code></a>)
+swaps only <code class="xref py py-meth docutils literal notranslate"><span class="pre">_gather()</span></code>, keeping the same role contracts. The <strong>back-edge</strong> is the single line <code class="docutils literal notranslate"><span class="pre">current</span> <span class="pre">=</span>
 <span class="pre">judged.refinement</span></code> in <code class="xref py py-meth docutils literal notranslate"><span class="pre">_run_task()</span></code> — that is what makes this an agent.</p>
 <dl class="field-list simple">
 </dl>

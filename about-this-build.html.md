@@ -2,7 +2,7 @@
 
 # About this build
 
-This documentation was built on **2026-12-07 10:01 UTC** from commit <a href="https://github.com/addaix/raglab/commit/05813c273079f9b4906edbcad48e5feb4212cb1d"><code>05813c2</code></a> on branch <code>main</code>, for **raglab 0.2.15** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-08 09:27 UTC** from commit <a href="https://github.com/addaix/raglab/commit/4b9df62f9a1b4c580f1a6f9b23a09ac340743808"><code>4b9df62</code></a> on branch <code>main</code>, for **raglab 0.2.16** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -11,7 +11,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                      |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/raglab/commit/05813c273079f9b4906edbcad48e5feb4212cb1d"><code>05813c273079f9b4906edbcad48e5feb4212cb1d</code></a> |
+| Commit              | <a href="https://github.com/addaix/raglab/commit/4b9df62f9a1b4c580f1a6f9b23a09ac340743808"><code>4b9df62f9a1b4c580f1a6f9b23a09ac340743808</code></a> |
 | Branch              | <code>main</code>                                                                                                                                    |
 | Tags at this commit | none                                                                                                                                                 |
 | Working tree        | clean                                                                                                                                                |
@@ -22,9 +22,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/raglab</code>                                                                 |
-| Run          | <a href="https://github.com/addaix/raglab/actions/runs/47795583515">47795583515</a>        |
+| Run          | <a href="https://github.com/addaix/raglab/actions/runs/48029304400">48029304400</a>        |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>05813c273079f9b4906edbcad48e5feb4212cb1d</code> (in the history of the built commit) |
+| Event commit | <code>4b9df62f9a1b4c580f1a6f9b23a09ac340743808</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -49,13 +49,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/raglab/0.2.15/">0.2.15</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/raglab/0.2.16/">0.2.16</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/raglab && cd raglab
-git checkout 05813c273079f9b4906edbcad48e5feb4212cb1d
+git checkout 4b9df62f9a1b4c580f1a6f9b23a09ac340743808
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

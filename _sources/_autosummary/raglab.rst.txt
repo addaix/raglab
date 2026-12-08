@@ -8,6 +8,8 @@
 
    .. autosummary::
    
+      split_by_source
+      make_threaded_dispatch
       rank_fair_cap
       arrival_order_cap
       make_search_agent
@@ -35,6 +37,7 @@
 
    .. autosummary::
    
+      MultiAgentAgent
       Query
       SubTask
       LowLevelQuery
@@ -71,4 +74,5 @@
    judging
    llm
    memory
+   multi
    recipes

@@ -31,8 +31,10 @@ Inject an LLM `formulator` (query rewrite/HyDE) and `evaluator` (sufficiency
 
 ### Functions
 
-| [`rank_fair_cap`](#raglab.rank_fair_cap)(results, limit)                     | Keep at most `limit` hits, taking the best of each source in turn (the default).                                                 |
+| [`split_by_source`](#raglab.split_by_source)(task)                             | One sub-task per source of *task*, all with its goal (the default split).                                                        |
 |----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------|
+| [`make_threaded_dispatch`](#raglab.make_threaded_dispatch)(\*[, max_workers])         | A `Dispatch` running subagents concurrently in threads.                                                                          |
+| [`rank_fair_cap`](#raglab.rank_fair_cap)(results, limit)                     | Keep at most `limit` hits, taking the best of each source in turn (the default).                                                 |
 | [`arrival_order_cap`](#raglab.arrival_order_cap)(results, limit)                 | Keep the first `limit` hits in arrival order (source order x query order).                                                       |
 | [`make_search_agent`](#raglab.make_search_agent)(sources, \*[, planner, ...])    | Build a [`SingleContextAgent`](#raglab.SingleContextAgent) over *sources* with smart defaults.                  |
 | [`ir_sources`](#raglab.ir_sources)(\*names, \*\*search_defaults)          | A source registry `{name: Retriever}` backed by named `ir` corpora.                                                              |
@@ -57,8 +59,9 @@ Inject an LLM `formulator` (query rewrite/HyDE) and `evaluator` (sufficiency
 
 ### Classes
 
-| [`Query`](#raglab.Query)(text[, constraints])                       | A user intent: free text plus optional structured constraints.                                                    |
+| [`MultiAgentAgent`](#raglab.MultiAgentAgent)(sources[, planner, ...])         | Fan the plan out to subagents, one per sub-task and source.                                                       |
 |---------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------|
+| [`Query`](#raglab.Query)(text[, constraints])                       | A user intent: free text plus optional structured constraints.                                                    |
 | [`SubTask`](#raglab.SubTask)(goal, sources)                           | A planner's unit of work: a sub-goal bound to a set of registered sources.                                        |
 | [`LowLevelQuery`](#raglab.LowLevelQuery)(source, query[, params])           | One concrete query against one source.                                                                            |
 | [`Judgement`](#raglab.Judgement)(relevant, sufficient[, ...])           | An evaluator's verdict over a round's results.                                                                    |
@@ -227,6 +230,36 @@ Opt-in (`SingleContextAgent.memory` defaults to `None`). Before sweeping a
 sub-task, the agent offers the recalled hits to the evaluator; if they are
 sufficient, it does not sweep. [`raglab.memory.PurposeStore`](raglab.memory.html.md#raglab.memory.PurposeStore) is one.
 
+### *class* raglab.MultiAgentAgent(sources, planner=<function single_subtask_planner>, formulator=<function identity_formulator>, evaluator=<function passthrough_evaluator>, reranker=<function rrf_reranker>, citer=<function identity_citer>, budget=Budget(), pool_cap=<function rank_fair_cap>, run_log=None, memory=None, split=<function split_by_source>, dispatch=<class 'map'>, max_subagents=8)
+
+Bases: [`SingleContextAgent`](raglab.agent.html.md#raglab.agent.SingleContextAgent)
+
+Fan the plan out to subagents, one per sub-task and source.
+
+Takes everything [`SingleContextAgent`](raglab.agent.html.md#raglab.agent.SingleContextAgent) takes, plus `split`,
+`dispatch` and `max_subagents`. A planned sub-task is first narrowed to the
+registered sources, at most `budget.max_sources_per_task` of them (as in the
+single loop), then split. When the plan splits into more than `max_subagents`,
+they are taken from each planned sub-task in turn (so a late sub-task is not the
+only one cut) and the rest are not run. `max_rounds` and `max_results_per_task`
+bound each subagent separately.
+
+A `memory` is read once per goal, before any subagent starts, so that a subagent
+never recalls what a sibling just kept; each one is offered the recalled hits of
+its own sources (by `hit.source`: a hit stamped with a name that is not a source
+of the plan is not offered).
+
+#### dispatch
+
+alias of `map`
+
+#### split()
+
+One sub-task per source of *task*, all with its goal (the default split).
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`SubTask`](raglab.agent.html.md#raglab.agent.SubTask)]
+
 ### *class* raglab.Planner(\*args, \*\*kwargs)
 
 Bases: [`Protocol`](https://docs.python.org/3/library/typing.html#typing.Protocol)
@@ -345,8 +378,8 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 One ReAct-style loop, sequential sub-tasks (ir_09 §7 — the cheap default).
 
 The loop is fixed; every *decision* is an injected role. Promotion to a
-multi-agent orchestrator (ir_09 §7) swaps this class while keeping the same
-role contracts. The **back-edge** is the single line `current =
+multi-agent orchestrator (ir_09 §7, [`raglab.multi.MultiAgentAgent`](raglab.multi.html.md#raglab.multi.MultiAgentAgent))
+swaps only `_gather()`, keeping the same role contracts. The **back-edge** is the single line `current =
 judged.refinement` in `_run_task()` — that is what makes this an agent.
 
 #### citer()
@@ -674,6 +707,19 @@ output, so duck-typed hit objects raise at the tagging step.
 * **Return type:**
   [`SingleContextAgent`](raglab.agent.html.md#raglab.agent.SingleContextAgent)
 
+### raglab.make_threaded_dispatch(, max_workers=None)
+
+A `Dispatch` running subagents concurrently in threads.
+
+Opt-in because every role and retriever is then called from several threads at
+once: they must allow it (a `sqlite3` connection made in one thread, for one,
+does not). The agent itself serialises its `run_log` and `memory` calls.
+A subagent’s error is raised once the others have finished (the first in task
+order, as `Executor.map` does).
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`SubTask`](raglab.agent.html.md#raglab.agent.SubTask)], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[`SearchHit`]], [`Sequence`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[`SubTask`](raglab.agent.html.md#raglab.agent.SubTask)]], [`Iterable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[`SearchHit`]]]
+
 ### raglab.passthrough_evaluator(task, results)
 
 Pass-through critic: keep everything, declare sufficient, never re-query.
@@ -751,6 +797,13 @@ Trivial planner: one sub-task over *all* registered sources, no decomposition.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`SubTask`](raglab.agent.html.md#raglab.agent.SubTask)]
 
+### raglab.split_by_source(task)
+
+One sub-task per source of *task*, all with its goal (the default split).
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`SubTask`](raglab.agent.html.md#raglab.agent.SubTask)]
+
 ### raglab.split_sentences(text)
 
 The default claim splitter: sentences (and lines) of the answer, empties dropped.
@@ -789,4 +842,5 @@ is not verifiable here.
 | [`judging`](raglab.judging.html.md#module-raglab.judging) | Graded rubric judging — every candidate gets a level, three axes and evidence (raglab#8). |
 | [`llm`](raglab.llm.html.md#module-raglab.llm)         | LLM-backed roles — the Formulator and Evaluator (ir_09 §8 steps 1 & 3).                   |
 | [`memory`](raglab.memory.html.md#module-raglab.memory)   | Purpose-indexed memory: what past runs found, kept per purpose (raglab#6, stage 0).       |
+| [`multi`](raglab.multi.html.md#module-raglab.multi)     | Multi-agent orchestration: one subagent per sub-task and source (ir_09 §7).               |
 | [`recipes`](raglab.recipes.html.md#module-raglab.recipes) | Recipes: whole workflows composed from raglab's roles, ready to call.                     |

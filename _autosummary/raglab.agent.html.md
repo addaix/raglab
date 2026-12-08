@@ -168,8 +168,8 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 One ReAct-style loop, sequential sub-tasks (ir_09 §7 — the cheap default).
 
 The loop is fixed; every *decision* is an injected role. Promotion to a
-multi-agent orchestrator (ir_09 §7) swaps this class while keeping the same
-role contracts. The **back-edge** is the single line `current =
+multi-agent orchestrator (ir_09 §7, [`raglab.multi.MultiAgentAgent`](raglab.multi.html.md#raglab.multi.MultiAgentAgent))
+swaps only `_gather()`, keeping the same role contracts. The **back-edge** is the single line `current =
 judged.refinement` in `_run_task()` — that is what makes this an agent.
 
 #### citer()

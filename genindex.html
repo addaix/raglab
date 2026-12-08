@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=d5b904a0"></script>
+    <script src="_static/documentation_options.js?v=e2418eca"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.2.15" />
+  <meta name="docsearch:version" content="0.2.16" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -813,10 +813,18 @@ window.runMermaid = runMermaid;</script>
   <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/raglab.judging.html#raglab.judging.DEFAULT_LEVELS">DEFAULT_LEVELS (in module raglab.judging)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/raglab.judging.html#raglab.judging.DEFAULT_TOPICAL_RUBRIC">DEFAULT_TOPICAL_RUBRIC (in module raglab.judging)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="_autosummary/raglab.multi.html#raglab.multi.Dispatch">Dispatch (in module raglab.multi)</a>
+</li>
+      <li><a href="_autosummary/raglab.multi.html#raglab.multi.MultiAgentAgent.dispatch">dispatch (raglab.multi.MultiAgentAgent attribute)</a>
+
+      <ul>
+        <li><a href="_autosummary/raglab.html#raglab.MultiAgentAgent.dispatch">(raglab.MultiAgentAgent attribute)</a>
+</li>
+      </ul></li>
   </ul></td>
 </tr></table>
 
@@ -1025,12 +1033,18 @@ window.runMermaid = runMermaid;</script>
         <li><a href="_autosummary/raglab.agent.html#raglab.agent.make_rrf_reranker">(in module raglab.agent)</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/raglab.html#raglab.make_search_agent">make_search_agent() (in module raglab)</a>
 
       <ul>
         <li><a href="_autosummary/raglab.agent.html#raglab.agent.make_search_agent">(in module raglab.agent)</a>
+</li>
+      </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="_autosummary/raglab.html#raglab.make_threaded_dispatch">make_threaded_dispatch() (in module raglab)</a>
+
+      <ul>
+        <li><a href="_autosummary/raglab.multi.html#raglab.multi.make_threaded_dispatch">(in module raglab.multi)</a>
 </li>
       </ul></li>
       <li><a href="_autosummary/raglab.html#raglab.Memory">Memory (class in raglab)</a>
@@ -1053,9 +1067,17 @@ window.runMermaid = runMermaid;</script>
 </li>
         <li><a href="_autosummary/raglab.memory.html#module-raglab.memory">raglab.memory</a>
 </li>
+        <li><a href="_autosummary/raglab.multi.html#module-raglab.multi">raglab.multi</a>
+</li>
         <li><a href="_autosummary/raglab.recipes.html#module-raglab.recipes">raglab.recipes</a>
 </li>
         <li><a href="_autosummary/raglab.recipes.corpus_labeling.html#module-raglab.recipes.corpus_labeling">raglab.recipes.corpus_labeling</a>
+</li>
+      </ul></li>
+      <li><a href="_autosummary/raglab.html#raglab.MultiAgentAgent">MultiAgentAgent (class in raglab)</a>
+
+      <ul>
+        <li><a href="_autosummary/raglab.multi.html#raglab.multi.MultiAgentAgent">(class in raglab.multi)</a>
 </li>
       </ul></li>
   </ul></td>
@@ -1192,6 +1214,13 @@ window.runMermaid = runMermaid;</script>
 </li>
       </ul></li>
       <li>
+    raglab.multi
+
+      <ul>
+        <li><a href="_autosummary/raglab.multi.html#module-raglab.multi">module</a>
+</li>
+      </ul></li>
+      <li>
     raglab.recipes
 
       <ul>
@@ -1205,14 +1234,14 @@ window.runMermaid = runMermaid;</script>
         <li><a href="_autosummary/raglab.recipes.corpus_labeling.html#module-raglab.recipes.corpus_labeling">module</a>
 </li>
       </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/raglab.html#raglab.rank_fair_cap">rank_fair_cap() (in module raglab)</a>
 
       <ul>
         <li><a href="_autosummary/raglab.agent.html#raglab.agent.rank_fair_cap">(in module raglab.agent)</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/raglab.memory.html#raglab.memory.ReadStrategy">ReadStrategy (class in raglab.memory)</a>
 </li>
       <li><a href="_autosummary/raglab.citing.html#raglab.citing.ClaimCheck.reasons">reasons (raglab.citing.ClaimCheck property)</a>
@@ -1295,14 +1324,28 @@ window.runMermaid = runMermaid;</script>
         <li><a href="_autosummary/raglab.agent.html#raglab.agent.SingleContextAgent">(class in raglab.agent)</a>
 </li>
       </ul></li>
+      <li><a href="_autosummary/raglab.multi.html#raglab.multi.MultiAgentAgent.split">split() (raglab.multi.MultiAgentAgent method)</a>
+
+      <ul>
+        <li><a href="_autosummary/raglab.html#raglab.MultiAgentAgent.split">(raglab.MultiAgentAgent method)</a>
+</li>
+      </ul></li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="_autosummary/raglab.html#raglab.split_by_source">split_by_source() (in module raglab)</a>
+
+      <ul>
+        <li><a href="_autosummary/raglab.multi.html#raglab.multi.split_by_source">(in module raglab.multi)</a>
+</li>
+      </ul></li>
       <li><a href="_autosummary/raglab.html#raglab.split_sentences">split_sentences() (in module raglab)</a>
 
       <ul>
         <li><a href="_autosummary/raglab.citing.html#raglab.citing.split_sentences">(in module raglab.citing)</a>
 </li>
       </ul></li>
+      <li><a href="_autosummary/raglab.multi.html#raglab.multi.Splitter">Splitter (in module raglab.multi)</a>
+</li>
       <li><a href="_autosummary/raglab.html#raglab.SubTask">SubTask (class in raglab)</a>
 
       <ul>
