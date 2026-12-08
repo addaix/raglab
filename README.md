@@ -212,13 +212,19 @@ Where it sits in the ecosystem: **`raglab` → `ir` → {`ef`, `vd`}** — `ir` 
 
 ## Status & roadmap
 
-Shipped at **0.2.4**: the `SingleContextAgent` control loop with the back-edge, all six role Protocols, the no-LLM defaults, the LLM Formulator + Evaluator, and the RRF cross-source fan-in reranker. The roles, value types, and loop are stable; richer strategies are added behind the same contracts.
+Shipped: the `SingleContextAgent` control loop with the back-edge, the role Protocols, the no-LLM defaults, the LLM Formulator and Evaluator, the RRF cross-source fan-in, the budget governor and run-log, the purpose store (`raglab.memory`), claim verification (`raglab.citing`) and `MultiAgentAgent`. The roles, value types and loop are stable; richer strategies are added behind the same contracts.
 
-The living roadmap is **[issue #2](https://github.com/addaix/raglab/issues/2)** (Composable Search Agent on ir, the *ir_09* reference design). Not yet built:
+`MultiAgentAgent` runs one subagent (the same loop) per sub-task and source, and merges what they keep with the same reranker. It calls an LLM role once per subagent, so it costs more than the single loop; use it for broad queries.
 
-- **Budget governor refinements** — the per-task results cap currently truncates in arrival order rather than by rank ([#5](https://github.com/addaix/raglab/issues/5)); termination as a separately injected policy is planned.
-- **PurposeStore** — persistent, purpose-indexed memory overlay ([#6](https://github.com/addaix/raglab/issues/6)). There is no cross-run memory today.
-- **`MultiAgentAgent`** — one subagent per sub-task/source (breadth-first, ~15× cost); promotion swaps only the orchestrator, keeping role contracts identical.
+```python
+from raglab import MultiAgentAgent, make_threaded_dispatch
+
+agent = MultiAgentAgent(sources=sources, evaluator=evaluator, max_subagents=8)
+# concurrent subagents, when your retrievers and roles are thread-safe:
+agent = MultiAgentAgent(sources=sources, dispatch=make_threaded_dispatch())
+```
+
+The living roadmap is **[issue #2](https://github.com/addaix/raglab/issues/2)** (Composable Search Agent on ir, the *ir_09* reference design).
 
 ---
 

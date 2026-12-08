@@ -71,6 +71,13 @@ from .citing import (
     quote_verifier,
 )
 from .memory import ExtractionUnit, PurposeStore
+from .multi import (
+    Dispatch,
+    MultiAgentAgent,
+    Splitter,
+    make_threaded_dispatch,
+    split_by_source,
+)
 from .llm import EVALUATION_PROMPT, make_llm_evaluator, make_llm_formulator
 from .judging import (
     DEFAULT_LEVELS,
@@ -81,6 +88,11 @@ from .judging import (
 )
 
 __all__ = [
+    "MultiAgentAgent",
+    "Splitter",
+    "Dispatch",
+    "split_by_source",
+    "make_threaded_dispatch",
     "Query",
     "SubTask",
     "LowLevelQuery",
