@@ -316,13 +316,55 @@ def test_one_warning_a_search_shown_where_it_was_asked_for():
 
 @pytest.mark.parametrize("limit", [2, None])
 def test_no_warning_about_a_source_that_is_searched(limit):
-    retrs = {n: _fake_retriever(_hits((n, 0.5))) for n in "ab"} | {"off": None}
+    retrs = {n: _fake_retriever(_hits((n, 0.5))) for n in "ab"}
 
     def planner(query, sources):
-        return [SubTask(goal=query.text, sources=("a", "b", "a", "off"))]
+        return [SubTask(goal=query.text, sources=("a", "b", "a"))]
 
     budget = Budget(max_sources_per_task=limit)
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         agent = make_search_agent(retrs, planner=planner, budget=budget)
         assert {r.artifact_id for r in agent("q")} == {"a", "b"}
+
+
+def test_only_the_sources_that_are_searched_are_opened():
+    from collections.abc import Mapping
+
+    class Lazy(Mapping):
+        """Like ``ir.retrievers()``: looking a name up opens the corpus."""
+
+        opened = []
+
+        def __getitem__(self, name):
+            self.opened.append(name)
+            if name == "s5":
+                raise OSError("cannot be opened")
+            return _fake_retriever(_hits((name, 0.5)))
+
+        def __iter__(self):
+            return iter(f"s{i}" for i in range(6))
+
+        def __len__(self):
+            return 6
+
+    with pytest.warns(UserWarning, match="not searched: s4, s5"):
+        make_search_agent(Lazy())("q")
+    assert Lazy.opened == ["s0", "s1", "s2", "s3"]
+
+
+def test_a_source_that_another_sub_task_searches_is_not_named():
+    retrs = {n: _fake_retriever(_hits((n, 0.5))) for n in "abc"}
+
+    def planner(query, sources):
+        return [SubTask(goal="1", sources=("a", "b", "c")), SubTask(goal="2", sources=("c",))]
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        budget = Budget(max_sources_per_task=2)
+        make_search_agent(retrs, planner=planner, budget=budget)("q")
+
+
+def test_a_source_set_to_none_is_skipped():
+    agent = make_search_agent({"a": _fake_retriever(_hits(("a", 0.5))), "off": None})
+    assert [r.artifact_id for r in agent("q")] == ["a"]

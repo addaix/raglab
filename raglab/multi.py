@@ -127,12 +127,11 @@ class MultiAgentAgent(SingleContextAgent):
         turns = zip_longest(*map(parts, tasks), fillvalue=skipped)
         subtasks = [t for t in chain.from_iterable(turns) if t is not skipped]
         run, not_run = subtasks[: self.max_subagents], subtasks[self.max_subagents :]
+        searched = {s for t in run for s in t.sources}
+        cut = dict.fromkeys(s for t in not_run for s in t.sources if s not in searched)
         for sources, limit in (
             (self._left_out(tasks), "budget.max_sources_per_task"),
-            (
-                list(dict.fromkeys(s for t in not_run for s in t.sources)),
-                "max_subagents",
-            ),
+            (list(cut), "max_subagents"),
         ):
             _warn_left_out(sources, limit=limit, stacklevel=5)
         return run

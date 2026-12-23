@@ -202,7 +202,9 @@ class Budget:
     """Loop bounds: the safety net under the (harder) sufficiency decision.
 
     A sub-task with more than ``max_sources_per_task`` sources searches the first ones,
-    in the plan's order, and the agent warns with the names of the others.
+    in the plan's order, and the agent warns with the names of the sources that no
+    sub-task of the plan searches. (What a refinement adds beyond the limit is not in the
+    warning; the run log has the sources of every round.)
     """
 
     max_rounds: int = 3
@@ -508,7 +510,9 @@ class SingleContextAgent:
             found: list[Result] = []
             searched = self._sources_to_search(current)
             for source in searched:
-                retriever = self.sources[source]
+                retriever = self.sources.get(source)
+                if retriever is None:
+                    continue
                 for llq in self.formulator(current, source):
                     # Stamp the registry key on hits the retriever did not
                     # self-attribute (ir-backed retrievers stamp the corpus
@@ -532,19 +536,20 @@ class SingleContextAgent:
         return kept
 
     def _sources_to_search(self, task: SubTask) -> tuple[str, ...]:
-        """The task's registered sources, at most ``max_sources_per_task`` of them."""
-        known = (s for s in task.sources if self.sources.get(s) is not None)
-        return tuple(known)[: self.budget.max_sources_per_task]
+        """The task's registered sources, at most ``max_sources_per_task`` of them.
+
+        By name only: looking a source up may open it (a lazy mapping of corpora).
+        """
+        registered = set(self.sources)
+        known = tuple(s for s in task.sources if s in registered)
+        return known[: self.budget.max_sources_per_task]
 
     def _left_out(self, tasks: Sequence[SubTask]) -> list[str]:
-        """The registered sources that some task names and the budget keeps out of it."""
-        left_out: dict[str, None] = {}
-        for task in tasks:
-            searched = self._sources_to_search(task)
-            for source in task.sources:
-                if self.sources.get(source) is not None and source not in searched:
-                    left_out[source] = None
-        return list(left_out)
+        """The registered sources that the plan names and the budget keeps out of it."""
+        registered = set(self.sources)
+        searched = {s for task in tasks for s in self._sources_to_search(task)}
+        planned = dict.fromkeys(s for task in tasks for s in task.sources)
+        return [s for s in planned if s in registered and s not in searched]
 
     def _record(self, record: RoundRecord) -> None:
         for sink in (self.run_log, self.memory):
