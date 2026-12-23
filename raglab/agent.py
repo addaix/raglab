@@ -34,7 +34,7 @@ from __future__ import annotations
 import math
 import warnings
 from collections.abc import Mapping, Sequence
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from typing import Any, Protocol, runtime_checkable
 
 # ir owns the retrieval substrate: the Result type, the Retriever leaf
@@ -202,7 +202,7 @@ class Budget:
     """Loop bounds: the safety net under the (harder) sufficiency decision.
 
     A sub-task with more than ``max_sources_per_task`` sources searches the first ones,
-    in the plan's order, and warns with the names of the others.
+    in the plan's order, and the agent warns with the names of the others.
     """
 
     max_rounds: int = 3
@@ -475,6 +475,9 @@ class SingleContextAgent:
 
     def _gather(self, tasks: Sequence[SubTask]) -> list[Result]:
         """Run every sub-task and pool what each kept: the step an orchestrator swaps."""
+        _warn_left_out(
+            self._left_out(tasks), limit="budget.max_sources_per_task", stacklevel=4
+        )
         return [hit for task in tasks for hit in self._run_task(task)]
 
     def _recall(self, purpose: str) -> Sequence[Result]:
@@ -503,7 +506,8 @@ class SingleContextAgent:
                 return kept
         for round_ in range(max(1, self.budget.max_rounds)):
             found: list[Result] = []
-            for source in self._sources_to_search(current):
+            searched = self._sources_to_search(current)
+            for source in searched:
                 retriever = self.sources[source]
                 for llq in self.formulator(current, source):
                     # Stamp the registry key on hits the retriever did not
@@ -519,34 +523,46 @@ class SingleContextAgent:
             pool = kept + self.pool_cap(fresh, max(0, limit - len(kept)))
             judged = self.evaluator(current, pool)
             kept = list(judged.relevant)
-            self._record(_round_record(task, current, round_, judged))
+            self._record(
+                _round_record(task, replace(current, sources=searched), round_, judged)
+            )
             if judged.sufficient or judged.refinement is None:
                 break
             current = judged.refinement  # the back-edge: re-query
         return kept
 
     def _sources_to_search(self, task: SubTask) -> tuple[str, ...]:
-        """The task's registered sources, at most ``max_sources_per_task`` of them.
+        """The task's registered sources, at most ``max_sources_per_task`` of them."""
+        known = (s for s in task.sources if self.sources.get(s) is not None)
+        return tuple(known)[: self.budget.max_sources_per_task]
 
-        The ones left out are named in a warning: a source nobody searched must not look
-        like one that had nothing.
-        """
-        limit = self.budget.max_sources_per_task
-        known = tuple(s for s in task.sources if s in self.sources)
-        if left_out := known[limit:]:
-            warnings.warn(
-                f"{len(left_out)} of {len(known)} sources not searched: "
-                f"{', '.join(map(str, left_out))} (max_sources_per_task={limit}). Pass "
-                "budget=Budget(max_sources_per_task=...) to search more, or a planner "
-                "that picks the sources.",
-                stacklevel=2,
-            )
-        return known[:limit]
+    def _left_out(self, tasks: Sequence[SubTask]) -> list[str]:
+        """The registered sources that some task names and the budget keeps out of it."""
+        left_out: dict[str, None] = {}
+        for task in tasks:
+            searched = self._sources_to_search(task)
+            for source in task.sources:
+                if self.sources.get(source) is not None and source not in searched:
+                    left_out[source] = None
+        return list(left_out)
 
     def _record(self, record: RoundRecord) -> None:
         for sink in (self.run_log, self.memory):
             if sink is not None:
                 sink(record)
+
+
+def _warn_left_out(sources: Sequence[str], *, limit: str, stacklevel: int) -> None:
+    """Name the sources that a limit leaves out of a search.
+
+    A source nobody searched must not look like one that had nothing.
+    """
+    if sources:
+        warnings.warn(
+            f"Sources not searched: {', '.join(map(str, sources))}. Raise {limit} to "
+            "search them, or pass a planner that picks the sources.",
+            stacklevel=stacklevel,
+        )
 
 
 def _round_record(

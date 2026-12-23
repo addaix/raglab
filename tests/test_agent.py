@@ -252,7 +252,7 @@ def test_run_log_does_not_change_results():
 
 def test_sources_beyond_the_budget_are_named_in_a_warning():
     retrs = {f"s{i}": _fake_retriever(_hits((f"a{i}", 0.5))) for i in range(6)}
-    with pytest.warns(UserWarning, match=r"2 of 6 sources not searched: s4, s5"):
+    with pytest.warns(UserWarning, match=r"not searched: s4, s5\. Raise budget"):
         results = make_search_agent(retrs)("q")
     assert {r.artifact_id for r in results} == {"a0", "a1", "a2", "a3"}
 
@@ -284,5 +284,45 @@ def test_subagents_say_which_sources_they_leave_out():
 
     retrs = {n: _fake_retriever(_hits((n, 0.5))) for n in "abc"}
     agent = MultiAgentAgent(sources=retrs, budget=Budget(max_sources_per_task=2))
-    with pytest.warns(UserWarning, match=r"1 of 3 sources not searched: c"):
+    with pytest.warns(UserWarning, match=r"not searched: c\. Raise budget"):
+        assert {r.artifact_id for r in agent("q")} == {"a", "b"}
+
+
+def test_subagents_beyond_the_limit_are_named_too():
+    from raglab.multi import MultiAgentAgent
+
+    retrs = {f"s{i}": _fake_retriever(_hits((f"a{i}", 0.5))) for i in range(4)}
+    agent = MultiAgentAgent(
+        sources=retrs, budget=Budget(max_sources_per_task=4), max_subagents=3
+    )
+    with pytest.warns(UserWarning, match=r"not searched: s3\. Raise max_subagents"):
+        assert {r.artifact_id for r in agent("q")} == {"a0", "a1", "a2"}
+
+
+def test_one_warning_a_search_shown_where_it_was_asked_for():
+    retrs = {f"s{i}": _fake_retriever(_hits((f"a{i}", 0.5))) for i in range(5)}
+
+    def again(task, pool):
+        return Judgement(relevant=tuple(pool), sufficient=False, refinement=task)
+
+    rounds = []
+    agent = make_search_agent(retrs, evaluator=again, run_log=rounds.append)
+    with pytest.warns(UserWarning) as caught:
+        agent("q")
+    assert [w.filename for w in caught] == [__file__]
+    # and the record names what was searched
+    assert [r.sources for r in rounds] == [("s0", "s1", "s2", "s3")] * 3
+
+
+@pytest.mark.parametrize("limit", [2, None])
+def test_no_warning_about_a_source_that_is_searched(limit):
+    retrs = {n: _fake_retriever(_hits((n, 0.5))) for n in "ab"} | {"off": None}
+
+    def planner(query, sources):
+        return [SubTask(goal=query.text, sources=("a", "b", "a", "off"))]
+
+    budget = Budget(max_sources_per_task=limit)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        agent = make_search_agent(retrs, planner=planner, budget=budget)
         assert {r.artifact_id for r in agent("q")} == {"a", "b"}
