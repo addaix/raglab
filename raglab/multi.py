@@ -113,8 +113,7 @@ class MultiAgentAgent(SingleContextAgent):
         """What the subagents will run: the plan, narrowed, split and capped."""
 
         def parts(task):
-            known = tuple(s for s in task.sources if s in self.sources)
-            narrowed = replace(task, sources=known[: self.budget.max_sources_per_task])
+            narrowed = replace(task, sources=self._sources_to_search(task))
             # a task that splits into nothing still gets its (empty) round on record
             return self.split(narrowed) or [narrowed]
 

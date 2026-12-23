@@ -5,6 +5,10 @@ model, no network); one end-to-end test wires a real ``ir`` corpus via
 ``ir.as_retriever`` with the light (numpy-only) embedder and an in-memory store.
 """
 
+import warnings
+
+import pytest
+
 import raglab
 from ir import SearchHit
 from raglab import Budget, Judgement, LowLevelQuery, Query, SubTask, make_search_agent
@@ -244,3 +248,41 @@ def test_run_log_does_not_change_results():
     plain = make_search_agent({"s": _fake_retriever(hits)})("q")
     logged = make_search_agent({"s": _fake_retriever(hits)}, run_log=[].append)("q")
     assert plain == logged
+
+
+def test_sources_beyond_the_budget_are_named_in_a_warning():
+    retrs = {f"s{i}": _fake_retriever(_hits((f"a{i}", 0.5))) for i in range(6)}
+    with pytest.warns(UserWarning, match=r"2 of 6 sources not searched: s4, s5"):
+        results = make_search_agent(retrs)("q")
+    assert {r.artifact_id for r in results} == {"a0", "a1", "a2", "a3"}
+
+
+def test_sources_within_the_budget_are_all_searched_without_a_warning():
+    retrs = {f"s{i}": _fake_retriever(_hits((f"a{i}", 0.5))) for i in range(6)}
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        results = make_search_agent(retrs, budget=Budget(max_sources_per_task=6))("q")
+    assert {r.artifact_id for r in results} == {f"a{i}" for i in range(6)}
+
+
+def test_an_unknown_source_takes_no_slot():
+    retrs = {n: _fake_retriever(_hits((n, 0.5))) for n in "ab"}
+
+    def planner(query, sources):
+        return [SubTask(goal=query.text, sources=("ghost", "a", "b"))]
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        agent = make_search_agent(
+            retrs, planner=planner, budget=Budget(max_sources_per_task=2)
+        )
+        assert {r.artifact_id for r in agent("q")} == {"a", "b"}
+
+
+def test_subagents_say_which_sources_they_leave_out():
+    from raglab.multi import MultiAgentAgent
+
+    retrs = {n: _fake_retriever(_hits((n, 0.5))) for n in "abc"}
+    agent = MultiAgentAgent(sources=retrs, budget=Budget(max_sources_per_task=2))
+    with pytest.warns(UserWarning, match=r"1 of 3 sources not searched: c"):
+        assert {r.artifact_id for r in agent("q")} == {"a", "b"}

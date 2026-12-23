@@ -85,7 +85,7 @@ The **loop is fixed**; every *decision* in it is an injected **role** (a plain c
 | **Reranker** | final cross-source ordering (fan-in) | `rrf_reranker` (rank fusion) | weight sources, change fusion |
 | **Citer** | confirm each result supports its use | `identity_citer` (no-op) | `make_citer(verifier, *, claim_of, unsupported)`: pure-code check that each result's evidence quote is in its text (`quote_verifier`, `make_overlap_verifier`); an NLI or LLM verifier plugs in at the `Verifier` seam |
 
-**`Budget`** bounds the loop (`max_rounds`, `max_sources_per_task`, `max_results_per_task`) — the safety net under the (harder) sufficiency decision.
+**`Budget`** bounds the loop (`max_rounds`, `max_sources_per_task`, `max_results_per_task`) — the safety net under the (harder) sufficiency decision. A task with more than `max_sources_per_task` sources searches the first ones and warns with the names of the rest.
 
 ---
 

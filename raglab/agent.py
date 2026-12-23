@@ -32,6 +32,7 @@ Dependency direction is one-way: `raglab` imports `ir`; `ir` never imports
 from __future__ import annotations
 
 import math
+import warnings
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from typing import Any, Protocol, runtime_checkable
@@ -198,7 +199,11 @@ class Citer(Protocol):
 
 @dataclass(frozen=True)
 class Budget:
-    """Loop bounds: the safety net under the (harder) sufficiency decision."""
+    """Loop bounds: the safety net under the (harder) sufficiency decision.
+
+    A sub-task with more than ``max_sources_per_task`` sources searches the first ones,
+    in the plan's order, and warns with the names of the others.
+    """
 
     max_rounds: int = 3
     max_sources_per_task: int = 4
@@ -498,10 +503,8 @@ class SingleContextAgent:
                 return kept
         for round_ in range(max(1, self.budget.max_rounds)):
             found: list[Result] = []
-            for source in current.sources[: self.budget.max_sources_per_task]:
-                retriever = self.sources.get(source)
-                if retriever is None:
-                    continue
+            for source in self._sources_to_search(current):
+                retriever = self.sources[source]
                 for llq in self.formulator(current, source):
                     # Stamp the registry key on hits the retriever did not
                     # self-attribute (ir-backed retrievers stamp the corpus
@@ -521,6 +524,24 @@ class SingleContextAgent:
                 break
             current = judged.refinement  # the back-edge: re-query
         return kept
+
+    def _sources_to_search(self, task: SubTask) -> tuple[str, ...]:
+        """The task's registered sources, at most ``max_sources_per_task`` of them.
+
+        The ones left out are named in a warning: a source nobody searched must not look
+        like one that had nothing.
+        """
+        limit = self.budget.max_sources_per_task
+        known = tuple(s for s in task.sources if s in self.sources)
+        if left_out := known[limit:]:
+            warnings.warn(
+                f"{len(left_out)} of {len(known)} sources not searched: "
+                f"{', '.join(map(str, left_out))} (max_sources_per_task={limit}). Pass "
+                "budget=Budget(max_sources_per_task=...) to search more, or a planner "
+                "that picks the sources.",
+                stacklevel=2,
+            )
+        return known[:limit]
 
     def _record(self, record: RoundRecord) -> None:
         for sink in (self.run_log, self.memory):
