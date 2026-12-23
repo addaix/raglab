@@ -6,6 +6,10 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/);
 each section corresponds to a git version tag (which is also the release
 published to PyPI). Entries are commit subjects and PR titles, verbatim.
 
+## [0.2.18] - 2026-12-23
+
+- Say which sources a search leaves out ([#26](https://github.com/addaix/raglab/pull/26))
+
 ## [0.2.5] - 2026-06-16
 
 ### Docs
