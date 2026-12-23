@@ -74,6 +74,11 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Loop bounds: the safety net under the (harder) sufficiency decision.
 
+A sub-task with more than `max_sources_per_task` sources searches the first ones,
+in the plan’s order, and the agent warns with the names of the sources that no
+sub-task of the plan searches. (What a refinement adds beyond the limit is not in the
+warning; the run log has the sources of every round.)
+
 ### *class* raglab.agent.Citer(\*args, \*\*kwargs)
 
 Bases: [`Protocol`](https://docs.python.org/3/library/typing.html#typing.Protocol)
@@ -282,7 +287,7 @@ the agent accepts either, or any `Mapping[name, Retriever]`.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[`SearchHit`]]]
 
-### raglab.agent.make_rrf_reranker(, rrf_k=60, weights=None, identity=None)
+### raglab.agent.make_rrf_reranker(`*`, rrf_k=60, weights=None, identity=None)
 
 A parametrized [`rrf_reranker()`](#raglab.agent.rrf_reranker) (per-source trust weights, `rrf_k`).
 
@@ -296,7 +301,7 @@ A parametrized [`rrf_reranker()`](#raglab.agent.rrf_reranker) (per-source trust 
 * **Return type:**
   [`Reranker`](#raglab.agent.Reranker)
 
-### raglab.agent.make_search_agent(sources, , planner=None, formulator=None, evaluator=None, reranker=None, citer=None, budget=None, pool_cap=None, run_log=None, memory=None)
+### raglab.agent.make_search_agent(sources, `*`, planner=None, formulator=None, evaluator=None, reranker=None, citer=None, budget=None, pool_cap=None, run_log=None, memory=None)
 
 Build a [`SingleContextAgent`](#raglab.agent.SingleContextAgent) over *sources* with smart defaults.
 

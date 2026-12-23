@@ -158,7 +158,7 @@ Merge `new` units into a purpose’s `existing` ones (ADD/UPDATE/SUPERSEDE/NOOP)
 * **Return type:**
   [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)
 
-### raglab.memory.make_relevance_recency_reader(, half_life=2592000.0, alpha=1.0)
+### raglab.memory.make_relevance_recency_reader(`*`, half_life=2592000.0, alpha=1.0)
 
 A [`ReadStrategy`](#raglab.memory.ReadStrategy) scoring `relevance**alpha * importance * recency`.
 

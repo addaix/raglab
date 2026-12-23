@@ -101,6 +101,11 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Loop bounds: the safety net under the (harder) sufficiency decision.
 
+A sub-task with more than `max_sources_per_task` sources searches the first ones,
+in the plan’s order, and the agent warns with the names of the sources that no
+sub-task of the plan searches. (What a refinement adds beyond the limit is not in the
+warning; the run log has the sources of every round.)
+
 ### *class* raglab.Citation(claim, artifact_id, verdict)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
@@ -241,7 +246,7 @@ Takes everything [`SingleContextAgent`](raglab.agent.html.md#raglab.agent.Single
 registered sources, at most `budget.max_sources_per_task` of them (as in the
 single loop), then split. When the plan splits into more than `max_subagents`,
 they are taken from each planned sub-task in turn (so a late sub-task is not the
-only one cut) and the rest are not run. `max_rounds` and `max_results_per_task`
+only one cut) and the rest are not run; a warning names their sources. `max_rounds` and `max_results_per_task`
 bound each subagent separately.
 
 A `memory` is read once per goal, before any subagent starts, so that a subagent
@@ -461,7 +466,7 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 A verifier’s answer: supported or not, the span that shows it, and why not.
 
-### raglab.apply_gates(proposed, content, , levels=('core', 'strong', 'uses-tools', 'tangential', 'none'), unsupported_cap='tangential', require_evidence_quote=True, calibration_offset=None, min_quote_chars=8)
+### raglab.apply_gates(proposed, content, `*`, levels=('core', 'strong', 'uses-tools', 'tangential', 'none'), unsupported_cap='tangential', require_evidence_quote=True, calibration_offset=None, min_quote_chars=8)
 
 The level a judge’s proposal is allowed, after calibration and the gates.
 
@@ -551,7 +556,7 @@ to verify: kept as is, or dropped when `require_claim`. Order is preserved.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`Sequence`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[`SearchHit`]], [`Sequence`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[`SearchHit`]]
 
-### raglab.make_graded_rubric_evaluator(, levels=('core', 'strong', 'uses-tools', 'tangential', 'none'), rubric="- core: the candidate's main purpose IS the topic.\\n- strong: a substantial, central part of the candidate is about the topic.\\n- uses-tools: the candidate builds on tools or libraries of the topic (its dependencies or imports establish it) without being about it.\\n- tangential: the topic is mentioned, or its vocabulary appears, but the content does not establish it.\\n- none: unrelated.\\n", judge=None, disclose_level='body', disclose_kwargs=None, require_evidence_quote=True, unsupported_cap='tangential', calibration_offset=None, min_quote_chars=8, relevant_level='uses-tools', refine=None, rng=None, prompt='Goal: {goal}\\n\\nRubric (levels, in no particular order):\\n{levels}\\n\\nDefinitions:\\n{rubric}\\n\\nCandidate {artifact_id}:\\n---\\n{content}\\n---\\n\\nAnswer with one JSON object and nothing else, with keys:\\n"is_about" (bool: is the candidate topically about the goal?),\\n"is_supported" (bool: does its content - code, dependencies, imports, full text - actually establish it, beyond a mention of the words?),\\n"is_useful" (bool: would it help someone pursuing the goal?),\\n"evidence_quote" (a short span copied VERBATIM from the candidate\\'s content that supports your level),\\n"level" (one of the rubric\\'s levels).\\n', max_content_chars=4000, \*\*prompt_function_kwargs)
+### raglab.make_graded_rubric_evaluator(`*`, levels=('core', 'strong', 'uses-tools', 'tangential', 'none'), rubric="- core: the candidate's main purpose IS the topic.\\n- strong: a substantial, central part of the candidate is about the topic.\\n- uses-tools: the candidate builds on tools or libraries of the topic (its dependencies or imports establish it) without being about it.\\n- tangential: the topic is mentioned, or its vocabulary appears, but the content does not establish it.\\n- none: unrelated.\\n", judge=None, disclose_level='body', disclose_kwargs=None, require_evidence_quote=True, unsupported_cap='tangential', calibration_offset=None, min_quote_chars=8, relevant_level='uses-tools', refine=None, rng=None, prompt='Goal: {goal}\\n\\nRubric (levels, in no particular order):\\n{levels}\\n\\nDefinitions:\\n{rubric}\\n\\nCandidate {artifact_id}:\\n---\\n{content}\\n---\\n\\nAnswer with one JSON object and nothing else, with keys:\\n"is_about" (bool: is the candidate topically about the goal?),\\n"is_supported" (bool: does its content - code, dependencies, imports, full text - actually establish it, beyond a mention of the words?),\\n"is_useful" (bool: would it help someone pursuing the goal?),\\n"evidence_quote" (a short span copied VERBATIM from the candidate\\'s content that supports your level),\\n"level" (one of the rubric\\'s levels).\\n', max_content_chars=4000, \*\*prompt_function_kwargs)
 
 An [`Evaluator`](raglab.agent.html.md#raglab.agent.Evaluator) that grades every candidate on a rubric.
 
@@ -597,7 +602,7 @@ raises, the first error is re-raised rather than returning an empty,
 “sufficient” round. This evaluator is for labelling a pool, not for cheap
 filtering.
 
-### raglab.make_llm_evaluator(, judge=None, select_strategy='conservative', select_kwargs=None, prerank=None, prompt='A search agent is pursuing this goal:\\n\\n{goal}\\n\\nA calibrated selector reviewed the retrieved candidates and committed to the\\nresults below (it abstained if this list is empty):\\n\\n{results}\\n\\nDecide whether these results are SUFFICIENT to satisfy the goal.\\n- If they are, reply with exactly: SUFFICIENT\\n- If they are not, reply with: INSUFFICIENT\\n  then, on the next line, a single improved search query that would retrieve what\\n  is still missing. Keep it a terse search phrase — no prose, no numbering.\\n', max_result_chars=500, \*\*prompt_function_kwargs)
+### raglab.make_llm_evaluator(`*`, judge=None, select_strategy='conservative', select_kwargs=None, prerank=None, prompt='A search agent is pursuing this goal:\\n\\n{goal}\\n\\nA calibrated selector reviewed the retrieved candidates and committed to the\\nresults below (it abstained if this list is empty):\\n\\n{results}\\n\\nDecide whether these results are SUFFICIENT to satisfy the goal.\\n- If they are, reply with exactly: SUFFICIENT\\n- If they are not, reply with: INSUFFICIENT\\n  then, on the next line, a single improved search query that would retrieve what\\n  is still missing. Keep it a terse search phrase — no prose, no numbering.\\n', max_result_chars=500, \*\*prompt_function_kwargs)
 
 An LLM-backed raglab [`Evaluator`](raglab.agent.html.md#raglab.agent.Evaluator) (turns on the back-edge).
 
@@ -638,7 +643,7 @@ Safe fallback: any judge error returns `refinement=None` — the control
 loop’s break condition — so a failing judge can never fabricate an endless
 loop. Sufficiency without a refinement query is likewise treated as a stop.
 
-### raglab.make_llm_formulator(, formulate=None, params=None, \*\*make_kwargs)
+### raglab.make_llm_formulator(`*`, formulate=None, params=None, \*\*make_kwargs)
 
 An LLM-backed raglab [`Formulator`](raglab.agent.html.md#raglab.agent.Formulator).
 
@@ -663,7 +668,7 @@ The boundary: this returns **queries, never SubTasks**. ir’s formulator
 already falls back to identity on any failure, so the emitted list is never
 empty — a formulator must never make retrieval worse than the raw sub-goal.
 
-### raglab.make_overlap_verifier(, min_overlap=0.6, min_words=2)
+### raglab.make_overlap_verifier(`*`, min_overlap=0.6, min_words=2)
 
 A verifier: supported iff a sentence holds `min_overlap` of the claim’s words.
 
@@ -673,7 +678,7 @@ case-insensitively; a claim with fewer than `min_words` words is refused.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), `SearchHit`], [`Verdict`](raglab.citing.html.md#raglab.citing.Verdict)]
 
-### raglab.make_rrf_reranker(, rrf_k=60, weights=None, identity=None)
+### raglab.make_rrf_reranker(`*`, rrf_k=60, weights=None, identity=None)
 
 A parametrized [`rrf_reranker()`](#raglab.rrf_reranker) (per-source trust weights, `rrf_k`).
 
@@ -687,7 +692,7 @@ A parametrized [`rrf_reranker()`](#raglab.rrf_reranker) (per-source trust weight
 * **Return type:**
   [`Reranker`](raglab.agent.html.md#raglab.agent.Reranker)
 
-### raglab.make_search_agent(sources, , planner=None, formulator=None, evaluator=None, reranker=None, citer=None, budget=None, pool_cap=None, run_log=None, memory=None)
+### raglab.make_search_agent(sources, `*`, planner=None, formulator=None, evaluator=None, reranker=None, citer=None, budget=None, pool_cap=None, run_log=None, memory=None)
 
 Build a [`SingleContextAgent`](#raglab.SingleContextAgent) over *sources* with smart defaults.
 
@@ -707,7 +712,7 @@ output, so duck-typed hit objects raise at the tagging step.
 * **Return type:**
   [`SingleContextAgent`](raglab.agent.html.md#raglab.agent.SingleContextAgent)
 
-### raglab.make_threaded_dispatch(, max_workers=None)
+### raglab.make_threaded_dispatch(`*`, max_workers=None)
 
 A `Dispatch` running subagents concurrently in threads.
 
@@ -727,7 +732,7 @@ Pass-through critic: keep everything, declare sufficient, never re-query.
 * **Return type:**
   [`Judgement`](raglab.agent.html.md#raglab.agent.Judgement)
 
-### raglab.quote_verifier(claim, result, , min_chars=3)
+### raglab.quote_verifier(claim, result, `*`, min_chars=3)
 
 Supported iff *claim* occurs verbatim in the result’s text (normalised).
 

@@ -2,10 +2,9 @@
 
 > A medley of tools to make RAG-based applications.
 
-
 ## Pages in this subsection
 
-- [raglab](raglab.html.md): &#96;raglab&#96; — the agentic-search / RAG orchestration layer on top of &#96;ir&#96;.
+- [raglab](raglab.html.md): raglab — the agentic-search / RAG orchestration layer on top of ir.
 - [raglab.agent](raglab.agent.html.md): The Composable Search Agent — roles wired by a control loop (ir_09).
 - [raglab.bench](raglab.bench.html.md): Cross-run benchmark: the instrument for purpose-indexed memory (raglab#15, item 4).
 - [raglab.citing](raglab.citing.html.md): Citer / Verifier as pure code: confirm that each result supports its use.

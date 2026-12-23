@@ -60,7 +60,7 @@ Takes everything [`SingleContextAgent`](raglab.agent.html.md#raglab.agent.Single
 registered sources, at most `budget.max_sources_per_task` of them (as in the
 single loop), then split. When the plan splits into more than `max_subagents`,
 they are taken from each planned sub-task in turn (so a late sub-task is not the
-only one cut) and the rest are not run. `max_rounds` and `max_results_per_task`
+only one cut) and the rest are not run; a warning names their sources. `max_rounds` and `max_results_per_task`
 bound each subagent separately.
 
 A `memory` is read once per goal, before any subagent starts, so that a subagent
@@ -85,7 +85,7 @@ One sub-task per source of *task*, all with its goal (the default split).
 
 alias of [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`SubTask`](raglab.agent.html.md#raglab.agent.SubTask)], [`Sequence`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[`SubTask`](raglab.agent.html.md#raglab.agent.SubTask)]]
 
-### raglab.multi.make_threaded_dispatch(, max_workers=None)
+### raglab.multi.make_threaded_dispatch(`*`, max_workers=None)
 
 A [`Dispatch`](#raglab.multi.Dispatch) running subagents concurrently in threads.
 

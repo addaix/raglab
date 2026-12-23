@@ -144,7 +144,7 @@ to verify: kept as is, or dropped when `require_claim`. Order is preserved.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`Sequence`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[`SearchHit`]], [`Sequence`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[`SearchHit`]]
 
-### raglab.citing.make_overlap_verifier(, min_overlap=0.6, min_words=2)
+### raglab.citing.make_overlap_verifier(`*`, min_overlap=0.6, min_words=2)
 
 A verifier: supported iff a sentence holds `min_overlap` of the claim’s words.
 
@@ -154,7 +154,7 @@ case-insensitively; a claim with fewer than `min_words` words is refused.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), `SearchHit`], [`Verdict`](#raglab.citing.Verdict)]
 
-### raglab.citing.quote_verifier(claim, result, , min_chars=3)
+### raglab.citing.quote_verifier(claim, result, `*`, min_chars=3)
 
 Supported iff *claim* occurs verbatim in the result’s text (normalised).
 
