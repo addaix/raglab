@@ -32,8 +32,9 @@ Dependency direction is one-way: `raglab` imports `ir`; `ir` never imports
 from __future__ import annotations
 
 import math
+import warnings
 from collections.abc import Mapping, Sequence
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from typing import Any, Protocol, runtime_checkable
 
 # ir owns the retrieval substrate: the Result type, the Retriever leaf
@@ -198,7 +199,13 @@ class Citer(Protocol):
 
 @dataclass(frozen=True)
 class Budget:
-    """Loop bounds: the safety net under the (harder) sufficiency decision."""
+    """Loop bounds: the safety net under the (harder) sufficiency decision.
+
+    A sub-task with more than ``max_sources_per_task`` sources searches the first ones,
+    in the plan's order, and the agent warns with the names of the sources that no
+    sub-task of the plan searches. (What a refinement adds beyond the limit is not in the
+    warning; the run log has the sources of every round.)
+    """
 
     max_rounds: int = 3
     max_sources_per_task: int = 4
@@ -470,6 +477,9 @@ class SingleContextAgent:
 
     def _gather(self, tasks: Sequence[SubTask]) -> list[Result]:
         """Run every sub-task and pool what each kept: the step an orchestrator swaps."""
+        _warn_left_out(
+            self._left_out(tasks), limit="budget.max_sources_per_task", stacklevel=4
+        )
         return [hit for task in tasks for hit in self._run_task(task)]
 
     def _recall(self, purpose: str) -> Sequence[Result]:
@@ -498,7 +508,8 @@ class SingleContextAgent:
                 return kept
         for round_ in range(max(1, self.budget.max_rounds)):
             found: list[Result] = []
-            for source in current.sources[: self.budget.max_sources_per_task]:
+            searched = self._sources_to_search(current)
+            for source in searched:
                 retriever = self.sources.get(source)
                 if retriever is None:
                     continue
@@ -516,16 +527,47 @@ class SingleContextAgent:
             pool = kept + self.pool_cap(fresh, max(0, limit - len(kept)))
             judged = self.evaluator(current, pool)
             kept = list(judged.relevant)
-            self._record(_round_record(task, current, round_, judged))
+            self._record(
+                _round_record(task, replace(current, sources=searched), round_, judged)
+            )
             if judged.sufficient or judged.refinement is None:
                 break
             current = judged.refinement  # the back-edge: re-query
         return kept
 
+    def _sources_to_search(self, task: SubTask) -> tuple[str, ...]:
+        """The task's registered sources, at most ``max_sources_per_task`` of them.
+
+        By name only: looking a source up may open it (a lazy mapping of corpora).
+        """
+        registered = set(self.sources)
+        known = tuple(s for s in task.sources if s in registered)
+        return known[: self.budget.max_sources_per_task]
+
+    def _left_out(self, tasks: Sequence[SubTask]) -> list[str]:
+        """The registered sources that the plan names and the budget keeps out of it."""
+        registered = set(self.sources)
+        searched = {s for task in tasks for s in self._sources_to_search(task)}
+        planned = dict.fromkeys(s for task in tasks for s in task.sources)
+        return [s for s in planned if s in registered and s not in searched]
+
     def _record(self, record: RoundRecord) -> None:
         for sink in (self.run_log, self.memory):
             if sink is not None:
                 sink(record)
+
+
+def _warn_left_out(sources: Sequence[str], *, limit: str, stacklevel: int) -> None:
+    """Name the sources that a limit leaves out of a search.
+
+    A source nobody searched must not look like one that had nothing.
+    """
+    if sources:
+        warnings.warn(
+            f"Sources not searched: {', '.join(map(str, sources))}. Raise {limit} to "
+            "search them, or pass a planner that picks the sources.",
+            stacklevel=stacklevel,
+        )
 
 
 def _round_record(

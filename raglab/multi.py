@@ -31,7 +31,13 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 from itertools import chain, zip_longest
 
-from .agent import Result, RoundRecord, SingleContextAgent, SubTask
+from .agent import (
+    Result,
+    RoundRecord,
+    SingleContextAgent,
+    SubTask,
+    _warn_left_out,
+)
 
 __all__ = [
     "MultiAgentAgent",
@@ -83,7 +89,7 @@ class MultiAgentAgent(SingleContextAgent):
     registered sources, at most ``budget.max_sources_per_task`` of them (as in the
     single loop), then split. When the plan splits into more than ``max_subagents``,
     they are taken from each planned sub-task in turn (so a late sub-task is not the
-    only one cut) and the rest are not run. ``max_rounds`` and ``max_results_per_task``
+    only one cut) and the rest are not run; a warning names their sources. ``max_rounds`` and ``max_results_per_task``
     bound each subagent separately.
 
     A ``memory`` is read once per goal, before any subagent starts, so that a subagent
@@ -113,15 +119,22 @@ class MultiAgentAgent(SingleContextAgent):
         """What the subagents will run: the plan, narrowed, split and capped."""
 
         def parts(task):
-            known = tuple(s for s in task.sources if s in self.sources)
-            narrowed = replace(task, sources=known[: self.budget.max_sources_per_task])
+            narrowed = replace(task, sources=self._sources_to_search(task))
             # a task that splits into nothing still gets its (empty) round on record
             return self.split(narrowed) or [narrowed]
 
         skipped = object()
         turns = zip_longest(*map(parts, tasks), fillvalue=skipped)
         subtasks = [t for t in chain.from_iterable(turns) if t is not skipped]
-        return subtasks[: self.max_subagents]
+        run, not_run = subtasks[: self.max_subagents], subtasks[self.max_subagents :]
+        searched = {s for t in run for s in t.sources}
+        cut = dict.fromkeys(s for t in not_run for s in t.sources if s not in searched)
+        for sources, limit in (
+            (self._left_out(tasks), "budget.max_sources_per_task"),
+            (list(cut), "max_subagents"),
+        ):
+            _warn_left_out(sources, limit=limit, stacklevel=5)
+        return run
 
     def _gather(self, tasks: Sequence[SubTask]) -> list[Result]:
         subtasks = self._subtasks(tasks)

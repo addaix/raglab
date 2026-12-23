@@ -5,6 +5,10 @@ model, no network); one end-to-end test wires a real ``ir`` corpus via
 ``ir.as_retriever`` with the light (numpy-only) embedder and an in-memory store.
 """
 
+import warnings
+
+import pytest
+
 import raglab
 from ir import SearchHit
 from raglab import Budget, Judgement, LowLevelQuery, Query, SubTask, make_search_agent
@@ -244,3 +248,123 @@ def test_run_log_does_not_change_results():
     plain = make_search_agent({"s": _fake_retriever(hits)})("q")
     logged = make_search_agent({"s": _fake_retriever(hits)}, run_log=[].append)("q")
     assert plain == logged
+
+
+def test_sources_beyond_the_budget_are_named_in_a_warning():
+    retrs = {f"s{i}": _fake_retriever(_hits((f"a{i}", 0.5))) for i in range(6)}
+    with pytest.warns(UserWarning, match=r"not searched: s4, s5\. Raise budget"):
+        results = make_search_agent(retrs)("q")
+    assert {r.artifact_id for r in results} == {"a0", "a1", "a2", "a3"}
+
+
+def test_sources_within_the_budget_are_all_searched_without_a_warning():
+    retrs = {f"s{i}": _fake_retriever(_hits((f"a{i}", 0.5))) for i in range(6)}
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        results = make_search_agent(retrs, budget=Budget(max_sources_per_task=6))("q")
+    assert {r.artifact_id for r in results} == {f"a{i}" for i in range(6)}
+
+
+def test_an_unknown_source_takes_no_slot():
+    retrs = {n: _fake_retriever(_hits((n, 0.5))) for n in "ab"}
+
+    def planner(query, sources):
+        return [SubTask(goal=query.text, sources=("ghost", "a", "b"))]
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        agent = make_search_agent(
+            retrs, planner=planner, budget=Budget(max_sources_per_task=2)
+        )
+        assert {r.artifact_id for r in agent("q")} == {"a", "b"}
+
+
+def test_subagents_say_which_sources_they_leave_out():
+    from raglab.multi import MultiAgentAgent
+
+    retrs = {n: _fake_retriever(_hits((n, 0.5))) for n in "abc"}
+    agent = MultiAgentAgent(sources=retrs, budget=Budget(max_sources_per_task=2))
+    with pytest.warns(UserWarning, match=r"not searched: c\. Raise budget"):
+        assert {r.artifact_id for r in agent("q")} == {"a", "b"}
+
+
+def test_subagents_beyond_the_limit_are_named_too():
+    from raglab.multi import MultiAgentAgent
+
+    retrs = {f"s{i}": _fake_retriever(_hits((f"a{i}", 0.5))) for i in range(4)}
+    agent = MultiAgentAgent(
+        sources=retrs, budget=Budget(max_sources_per_task=4), max_subagents=3
+    )
+    with pytest.warns(UserWarning, match=r"not searched: s3\. Raise max_subagents"):
+        assert {r.artifact_id for r in agent("q")} == {"a0", "a1", "a2"}
+
+
+def test_one_warning_a_search_shown_where_it_was_asked_for():
+    retrs = {f"s{i}": _fake_retriever(_hits((f"a{i}", 0.5))) for i in range(5)}
+
+    def again(task, pool):
+        return Judgement(relevant=tuple(pool), sufficient=False, refinement=task)
+
+    rounds = []
+    agent = make_search_agent(retrs, evaluator=again, run_log=rounds.append)
+    with pytest.warns(UserWarning) as caught:
+        agent("q")
+    assert [w.filename for w in caught] == [__file__]
+    # and the record names what was searched
+    assert [r.sources for r in rounds] == [("s0", "s1", "s2", "s3")] * 3
+
+
+@pytest.mark.parametrize("limit", [2, None])
+def test_no_warning_about_a_source_that_is_searched(limit):
+    retrs = {n: _fake_retriever(_hits((n, 0.5))) for n in "ab"}
+
+    def planner(query, sources):
+        return [SubTask(goal=query.text, sources=("a", "b", "a"))]
+
+    budget = Budget(max_sources_per_task=limit)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        agent = make_search_agent(retrs, planner=planner, budget=budget)
+        assert {r.artifact_id for r in agent("q")} == {"a", "b"}
+
+
+def test_only_the_sources_that_are_searched_are_opened():
+    from collections.abc import Mapping
+
+    class Lazy(Mapping):
+        """Like ``ir.retrievers()``: looking a name up opens the corpus."""
+
+        opened = []
+
+        def __getitem__(self, name):
+            self.opened.append(name)
+            if name == "s5":
+                raise OSError("cannot be opened")
+            return _fake_retriever(_hits((name, 0.5)))
+
+        def __iter__(self):
+            return iter(f"s{i}" for i in range(6))
+
+        def __len__(self):
+            return 6
+
+    with pytest.warns(UserWarning, match="not searched: s4, s5"):
+        make_search_agent(Lazy())("q")
+    assert Lazy.opened == ["s0", "s1", "s2", "s3"]
+
+
+def test_a_source_that_another_sub_task_searches_is_not_named():
+    retrs = {n: _fake_retriever(_hits((n, 0.5))) for n in "abc"}
+
+    def planner(query, sources):
+        return [SubTask(goal="1", sources=("a", "b", "c")), SubTask(goal="2", sources=("c",))]
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        budget = Budget(max_sources_per_task=2)
+        make_search_agent(retrs, planner=planner, budget=budget)("q")
+
+
+def test_a_source_set_to_none_is_skipped():
+    agent = make_search_agent({"a": _fake_retriever(_hits(("a", 0.5))), "off": None})
+    assert [r.artifact_id for r in agent("q")] == ["a"]
