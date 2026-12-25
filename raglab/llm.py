@@ -189,7 +189,9 @@ def make_llm_evaluator(
 
     Safe fallback: any judge error returns ``refinement=None`` — the control
     loop's break condition — so a failing judge can never fabricate an endless
-    loop. Sufficiency without a refinement query is likewise treated as a stop.
+    loop. "Insufficient" without a refinement query ends the sweep as well, and the
+    verdict stays ``sufficient=False``: hits recalled from a memory and refused that
+    way are followed by a sweep.
     """
     sel_kw = dict(select_kwargs or {})
     # The floor is handled here, not blindly forwarded: it must only ever meet
@@ -246,13 +248,10 @@ def make_llm_evaluator(
             return Judgement(
                 relevant=relevant, sufficient=selection.sufficient, refinement=None
             )
-        if sufficient or not refinement:
-            return Judgement(relevant=relevant, sufficient=True, refinement=None)
-        return Judgement(
-            relevant=relevant,
-            sufficient=False,
-            refinement=SubTask(goal=refinement, sources=task.sources),
-        )
+        requery = None
+        if refinement and not sufficient:
+            requery = SubTask(goal=refinement, sources=task.sources)
+        return Judgement(relevant=relevant, sufficient=sufficient, refinement=requery)
 
     return evaluator
 

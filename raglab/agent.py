@@ -33,7 +33,7 @@ from __future__ import annotations
 
 import math
 import warnings
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from typing import Any, Protocol, runtime_checkable
 
@@ -223,6 +223,8 @@ class RoundRecord:
     hits the evaluator kept, with their **raw** per-source magnitudes: the pool never
     carries fused scores, so neither does the record. Round ``-1`` is the recall
     round of an agent with a ``memory``: its pool was recalled, not swept.
+    ``recalled`` is the part of ``committed`` that came from that memory rather than
+    from this run's sweep, in the later rounds too.
     """
 
     purpose: str
@@ -233,6 +235,7 @@ class RoundRecord:
     refinement: str | None
     committed: tuple[Result, ...]
     graded: Mapping[str, GradedLabel] = field(default_factory=dict)
+    recalled: tuple[Result, ...] = ()
 
     def to_dict(self) -> dict:
         """JSON-clean form: hits via ``SearchHit.to_dict``, labels as plain dicts."""
@@ -245,6 +248,7 @@ class RoundRecord:
             "refinement": self.refinement,
             "committed": [h.to_dict() for h in self.committed],
             "graded": {aid: asdict(label) for aid, label in self.graded.items()},
+            "recalled": [h.to_dict() for h in self.recalled],
         }
 
 
@@ -495,6 +499,8 @@ class SingleContextAgent:
         # the rest of the budget (`pool_cap`), so a re-query can never evict a hit the
         # evaluator already kept, nor spend a slot re-offering it.
         kept: list[Result] = []
+        # which of `kept` memory brought: (source, artifact_id), as `seen` below
+        from_memory: set[tuple[str | None, str]] = set()
         current = task
         limit = self.budget.max_results_per_task
         if recalled is None:
@@ -503,7 +509,8 @@ class SingleContextAgent:
             # the recall round: what past runs kept for this (or a related) purpose
             judged = self.evaluator(task, self.pool_cap(list(recalled), limit))
             kept = list(judged.relevant)
-            self._record(_round_record(task, task, -1, judged))
+            from_memory = {(h.source, h.artifact_id) for h in kept}
+            self._record(_round_record(task, task, -1, judged, from_memory))
             if judged.sufficient:
                 return kept
         for round_ in range(max(1, self.budget.max_rounds)):
@@ -527,8 +534,11 @@ class SingleContextAgent:
             pool = kept + self.pool_cap(fresh, max(0, limit - len(kept)))
             judged = self.evaluator(current, pool)
             kept = list(judged.relevant)
+            # a hit dropped here and found again by a later round is a new find
+            from_memory &= {(h.source, h.artifact_id) for h in kept}
+            searched_task = replace(current, sources=searched)
             self._record(
-                _round_record(task, replace(current, sources=searched), round_, judged)
+                _round_record(task, searched_task, round_, judged, from_memory)
             )
             if judged.sufficient or judged.refinement is None:
                 break
@@ -571,7 +581,11 @@ def _warn_left_out(sources: Sequence[str], *, limit: str, stacklevel: int) -> No
 
 
 def _round_record(
-    task: SubTask, current: SubTask, round_: int, judged: Judgement
+    task: SubTask,
+    current: SubTask,
+    round_: int,
+    judged: Judgement,
+    from_memory: Collection[tuple[str | None, str]],
 ) -> RoundRecord:
     """The :class:`RoundRecord` of one round of :meth:`SingleContextAgent._run_task`."""
     refinement = judged.refinement
@@ -584,6 +598,9 @@ def _round_record(
         refinement=None if refinement is None else refinement.goal,
         committed=tuple(judged.relevant),
         graded=dict(judged.graded),
+        recalled=tuple(
+            h for h in judged.relevant if (h.source, h.artifact_id) in from_memory
+        ),
     )
 
 

@@ -183,7 +183,7 @@ class PurposeStore(MutableMapping):
     store of JSON files, ...). ``store[purpose]`` recalls from every *related*
     purpose (the same one, or one whose embedding is at least ``min_relevance``
     cosine-similar); ``store[purpose] = units`` replaces that purpose's units.
-    Calling the store with a :class:`RoundRecord` journals what the round kept.
+    Calling the store with a :class:`RoundRecord` journals what the round's sweep added.
     """
 
     backend: MutableMapping[str, dict] = field(default_factory=dict)
@@ -214,19 +214,23 @@ class PurposeStore(MutableMapping):
         return [unit.to_result() for unit in self.recall(purpose)]
 
     def __call__(self, record: RoundRecord) -> None:
-        """Journal a round's committed hits under its purpose (the RunLog sink).
+        """Journal what a round's sweep added under its purpose (the RunLog sink).
 
-        The recall round (``round < 0``) is not journaled: its hits are already
-        here, and re-writing them would reset their recency and copy a related
-        purpose's units into this one.
+        Hits recalled from here (``record.recalled``, and the whole recall round,
+        ``round < 0``) are not journaled: re-writing them would reset their recency
+        and copy a related purpose's units into this one.
         """
-        if record.round >= 0 and record.committed:
+        recalled = {(h.source, h.artifact_id) for h in record.recalled}
+        added = [
+            h for h in record.committed if (h.source, h.artifact_id) not in recalled
+        ]
+        if record.round >= 0 and added:
             now = self.clock()
             units = [
                 ExtractionUnit(
                     purpose=record.purpose, hit=json_clean(h.to_dict()), recorded_at=now
                 )
-                for h in record.committed
+                for h in added
             ]
             self.write(record.purpose, units)
 
