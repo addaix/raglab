@@ -3,7 +3,7 @@
 The retrieval index is purpose-free by design; the search agent is the one layer that
 sees *purpose* (the sub-task goal, the refinement chain, the evaluator's verdicts).
 Without memory, everything a run learned dies when it returns. A :class:`PurposeStore`
-keeps the precipitate: the hits each run committed to, as :class:`ExtractionUnit` s
+keeps the precipitate: the hits each run found and committed to, as :class:`ExtractionUnit` s
 keyed by purpose, carrying their provenance (``(source, artifact_id)`` plus the whole
 ``SearchHit.to_dict()``, raw magnitudes only).
 
@@ -183,7 +183,7 @@ class PurposeStore(MutableMapping):
     store of JSON files, ...). ``store[purpose]`` recalls from every *related*
     purpose (the same one, or one whose embedding is at least ``min_relevance``
     cosine-similar); ``store[purpose] = units`` replaces that purpose's units.
-    Calling the store with a :class:`RoundRecord` journals what the round kept.
+    Calling the store with a :class:`RoundRecord` journals what the round's sweep added.
     """
 
     backend: MutableMapping[str, dict] = field(default_factory=dict)
@@ -214,19 +214,24 @@ class PurposeStore(MutableMapping):
         return [unit.to_result() for unit in self.recall(purpose)]
 
     def __call__(self, record: RoundRecord) -> None:
-        """Journal a round's committed hits under its purpose (the RunLog sink).
+        """Journal what a round's sweep added under its purpose (the RunLog sink).
 
-        The recall round (``round < 0``) is not journaled: its hits are already
-        here, and re-writing them would reset their recency and copy a related
-        purpose's units into this one.
+        Hits that only the agent's memory brought (``record.recalled``, and the whole
+        recall round, ``round < 0``) are not journaled: re-writing them would reset
+        their recency and copy a related purpose's units into this one. So a store used
+        as the ``run_log`` of an agent with another ``memory`` does not get them.
         """
-        if record.round >= 0 and record.committed:
+        recalled = {(h.source, h.artifact_id) for h in record.recalled}
+        added = [
+            h for h in record.committed if (h.source, h.artifact_id) not in recalled
+        ]
+        if record.round >= 0 and added:
             now = self.clock()
             units = [
                 ExtractionUnit(
                     purpose=record.purpose, hit=json_clean(h.to_dict()), recorded_at=now
                 )
-                for h in record.committed
+                for h in added
             ]
             self.write(record.purpose, units)
 

@@ -109,7 +109,7 @@ def test_evaluator_insufficient_without_a_query_stops_the_loop():
     # Insufficient but no refinement query -> nothing better to try -> stop.
     evaluator = make_llm_evaluator(judge=lambda **kw: (False, None))
     judged = evaluator(SubTask("g", ("s",)), _hits(("a", 0.9)))
-    assert judged.sufficient is True and judged.refinement is None
+    assert judged.sufficient is False and judged.refinement is None
 
 
 def test_evaluator_parses_a_raw_text_reply():

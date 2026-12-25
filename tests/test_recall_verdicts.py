@@ -1,0 +1,206 @@
+"""The recall round: a refusal is kept, and only what a sweep added is journaled."""
+
+import json
+
+import pytest
+from ir import SearchHit
+
+from raglab import (
+    Judgement,
+    MultiAgentAgent,
+    PurposeStore,
+    SubTask,
+    make_graded_rubric_evaluator,
+    make_llm_evaluator,
+    make_search_agent,
+)
+from raglab.memory import ExtractionUnit
+
+
+def _hit(aid, score=0.9, source="s"):
+    return SearchHit(aid, "k", score, f"text {aid}", {}, source)
+
+
+def _retriever(*hits):
+    calls = []
+
+    def retrieve(query, **kw):
+        calls.append(query)
+        return list(hits)
+
+    retrieve.calls = calls
+    return retrieve
+
+
+def _store(purpose, *aids, at=1.0, now=100.0, **kwargs):
+    store = PurposeStore(clock=lambda: now, **kwargs)
+    store.write(purpose, [ExtractionUnit(purpose, _hit(a).to_dict(), at) for a in aids])
+    return store
+
+
+def _dates(store, purpose):
+    """``{artifact_id: recorded_at}`` of the units kept under exactly ``purpose``."""
+    records = {r["purpose"]: r["units"] for r in store.backend.values()}
+    return {u["hit"]["artifact_id"]: u["recorded_at"] for u in records.get(purpose, [])}
+
+
+def _keep_all(sufficient_at):
+    """Keeps the whole pool; sufficient once it holds ``sufficient_at`` hits."""
+
+    def evaluator(task, pool):
+        return Judgement(relevant=list(pool), sufficient=len(pool) >= sufficient_at)
+
+    return evaluator
+
+
+# ----- a refusal without a new question -------------------------------------- #
+
+
+@pytest.mark.parametrize(
+    "reply", [(False, None), (False, ""), "INSUFFICIENT", "INSUFFICIENT: try x"]
+)
+def test_not_enough_stays_not_enough_without_a_new_question(reply):
+    evaluator = make_llm_evaluator(judge=lambda **kw: reply)
+    judged = evaluator(SubTask("g", ("s",)), [_hit("a")])
+    assert (judged.sufficient, judged.refinement) == (False, None)
+
+
+def test_refused_memories_are_followed_by_a_search():
+    retriever, log = _retriever(_hit("b", 0.95)), []
+    replies = iter(["INSUFFICIENT: try x", "SUFFICIENT"])
+    agent = make_search_agent(
+        {"s": retriever},
+        evaluator=make_llm_evaluator(judge=lambda **kw: next(replies)),
+        memory=_store("q", "a"),
+        run_log=log.append,
+    )
+    assert "b" in [h.artifact_id for h in agent("q")]
+    assert retriever.calls == ["q"]
+    assert [(r.round, r.sufficient) for r in log] == [(-1, False), (0, True)]
+
+
+def test_a_refusal_without_a_new_question_still_ends_the_sweep():
+    retriever, log = _retriever(_hit("a")), []
+    evaluator = make_llm_evaluator(judge=lambda **kw: "INSUFFICIENT")
+    make_search_agent({"s": retriever}, evaluator=evaluator, run_log=log.append)("q")
+    assert retriever.calls == ["q"]
+    assert [r.sufficient for r in log] == [False]
+
+
+def test_memories_graded_irrelevant_are_followed_by_a_search():
+    retriever = _retriever(_hit("b"))
+
+    def judge(*, artifact_id, **kw):
+        level = "Highly relevant" if artifact_id == "b" else "Irrelevant"
+        flags = dict.fromkeys(("is_about", "is_supported", "is_useful"), True)
+        return {"level": level, **flags, "evidence_quote": "text b"}
+
+    evaluator = make_graded_rubric_evaluator(
+        judge=judge,
+        levels=("Highly relevant", "Irrelevant"),
+        relevant_level="Highly relevant",
+        unsupported_cap="Irrelevant",
+        min_quote_chars=1,
+    )
+    agent = make_search_agent(
+        {"s": retriever}, evaluator=evaluator, memory=_store("q", "a")
+    )
+    assert [h.artifact_id for h in agent("q")] == ["b"]
+
+
+# ----- what is journaled ------------------------------------------------------ #
+
+
+def test_a_recalled_hit_keeps_its_date_when_a_sweep_adds_another():
+    store = _store("q", "old")
+    agent = make_search_agent(
+        {"s": _retriever(_hit("new"))}, evaluator=_keep_all(2), memory=store
+    )
+    assert {h.artifact_id for h in agent("q")} == {"old", "new"}
+    assert _dates(store, "q") == {"old": 1.0, "new": 100.0}
+
+
+def test_a_related_purpose_s_hit_is_not_copied():
+    store = _store("cats", "old", embedder=lambda text: [1.0])  # all are related
+    agent = make_search_agent(
+        {"s": _retriever(_hit("new"))}, evaluator=_keep_all(2), memory=store
+    )
+    agent("dogs")
+    assert _dates(store, "dogs") == {"new": 100.0}
+    assert _dates(store, "cats") == {"old": 1.0}
+
+
+def test_nothing_is_written_when_the_sweep_adds_nothing():
+    store = _store("cats", "old", embedder=lambda text: [1.0])
+    make_search_agent({"s": _retriever()}, evaluator=_keep_all(2), memory=store)("dogs")
+    assert list(store) == ["cats"]
+
+
+def test_a_recalled_hit_stays_recalled_over_several_rounds():
+    store, log = _store("q", "old"), []
+
+    def evaluator(task, pool):
+        again = SubTask(task.goal + " more", task.sources)
+        return Judgement(relevant=list(pool), sufficient=False, refinement=again)
+
+    agent = make_search_agent(
+        {"s": _retriever(_hit("new"))},
+        evaluator=evaluator,
+        memory=store,
+        run_log=log.append,
+    )
+    agent("q")
+    assert len(log) == 4  # recall, then three rounds
+    assert _dates(store, "q") == {"old": 1.0, "new": 100.0}
+
+
+def test_a_memory_that_was_dropped_then_found_again_is_a_new_find():
+    store = _store("q", "a")
+    verdicts = iter([[], ["a"]])  # refused from memory, kept from the sweep
+
+    def evaluator(task, pool):
+        keep = next(verdicts)
+        kept = [h for h in pool if h.artifact_id in keep]
+        return Judgement(relevant=kept, sufficient=bool(kept))
+
+    make_search_agent({"s": _retriever(_hit("a"))}, evaluator=evaluator, memory=store)(
+        "q"
+    )
+    assert _dates(store, "q") == {"a": 100.0}
+
+
+def test_a_memory_that_the_sweep_finds_too_is_journaled_as_found_today():
+    store, log = _store("cats", "a", embedder=lambda text: [1.0]), []
+    agent = make_search_agent(
+        {"s": _retriever(_hit("a"))},
+        evaluator=_keep_all(2),
+        memory=store,
+        run_log=log.append,
+    )
+    assert [h.artifact_id for h in agent("dogs")] == ["a"]
+    assert _dates(store, "dogs") == {"a": 100.0} and _dates(store, "cats") == {"a": 1.0}
+    assert [len(r.recalled) for r in log] == [1, 0]
+
+
+def test_the_record_names_what_came_from_memory():
+    log = []
+    make_search_agent(
+        {"s": _retriever(_hit("new"))},
+        evaluator=_keep_all(2),
+        memory=_store("q", "old"),
+        run_log=log.append,
+    )("q")
+    assert [[h.artifact_id for h in r.recalled] for r in log] == [["old"], ["old"]]
+    dumped = json.loads(json.dumps(log[1].to_dict()))
+    assert [h["artifact_id"] for h in dumped["recalled"]] == ["old"]
+
+
+def test_subagents_journal_only_what_they_swept():
+    store = _store("q", "old")
+    agent = MultiAgentAgent(
+        {"s": _retriever(_hit("new")), "t": _retriever(_hit("other", source="t"))},
+        evaluator=_keep_all(2),
+        memory=store,
+    )
+    agent("q")
+    assert _dates(store, "q") == {"old": 1.0, "new": 100.0, "other": 100.0}
