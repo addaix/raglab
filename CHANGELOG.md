@@ -6,6 +6,10 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/);
 each section corresponds to a git version tag (which is also the release
 published to PyPI). Entries are commit subjects and PR titles, verbatim.
 
+## [0.2.19] - 2026-12-25
+
+- A refused memory is searched again, and memory journals only what a sweep added ([#29](https://github.com/addaix/raglab/pull/29))
+
 ## [0.2.18] - 2026-12-23
 
 - Say which sources a search leaves out ([#26](https://github.com/addaix/raglab/pull/26))
