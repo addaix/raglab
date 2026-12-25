@@ -3,7 +3,7 @@
 The retrieval index is purpose-free by design; the search agent is the one layer that
 sees *purpose* (the sub-task goal, the refinement chain, the evaluator's verdicts).
 Without memory, everything a run learned dies when it returns. A :class:`PurposeStore`
-keeps the precipitate: the hits each run committed to, as :class:`ExtractionUnit` s
+keeps the precipitate: the hits each run found and committed to, as :class:`ExtractionUnit` s
 keyed by purpose, carrying their provenance (``(source, artifact_id)`` plus the whole
 ``SearchHit.to_dict()``, raw magnitudes only).
 
@@ -216,9 +216,10 @@ class PurposeStore(MutableMapping):
     def __call__(self, record: RoundRecord) -> None:
         """Journal what a round's sweep added under its purpose (the RunLog sink).
 
-        Hits recalled from here (``record.recalled``, and the whole recall round,
-        ``round < 0``) are not journaled: re-writing them would reset their recency
-        and copy a related purpose's units into this one.
+        Hits that only the agent's memory brought (``record.recalled``, and the whole
+        recall round, ``round < 0``) are not journaled: re-writing them would reset
+        their recency and copy a related purpose's units into this one. So a store used
+        as the ``run_log`` of an agent with another ``memory`` does not get them.
         """
         recalled = {(h.source, h.artifact_id) for h in record.recalled}
         added = [

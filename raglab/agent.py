@@ -223,8 +223,8 @@ class RoundRecord:
     hits the evaluator kept, with their **raw** per-source magnitudes: the pool never
     carries fused scores, so neither does the record. Round ``-1`` is the recall
     round of an agent with a ``memory``: its pool was recalled, not swept.
-    ``recalled`` is the part of ``committed`` that came from that memory rather than
-    from this run's sweep, in the later rounds too.
+    ``recalled`` is the part of ``committed`` that only that memory brought: no round
+    of this run's sweep found it.
     """
 
     purpose: str
@@ -529,6 +529,16 @@ class SingleContextAgent:
                     found.extend(
                         tag_source(retriever(llq.query, **dict(llq.params)), source)
                     )
+            # what memory brought and this sweep finds too is a find: take today's copy
+            refound: dict[tuple[str | None, str], Result] = {}
+            for h in found:
+                key = (h.source, h.artifact_id)
+                if key in from_memory and (
+                    key not in refound or _rank_key(h) > _rank_key(refound[key])
+                ):
+                    refound[key] = h
+            kept = [refound.get((h.source, h.artifact_id), h) for h in kept]
+            from_memory -= refound.keys()
             seen = {(h.source, h.artifact_id) for h in kept}
             fresh = [h for h in found if (h.source, h.artifact_id) not in seen]
             pool = kept + self.pool_cap(fresh, max(0, limit - len(kept)))

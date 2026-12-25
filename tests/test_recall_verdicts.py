@@ -10,6 +10,7 @@ from raglab import (
     MultiAgentAgent,
     PurposeStore,
     SubTask,
+    make_graded_rubric_evaluator,
     make_llm_evaluator,
     make_search_agent,
 )
@@ -86,6 +87,27 @@ def test_a_refusal_without_a_new_question_still_ends_the_sweep():
     assert [r.sufficient for r in log] == [False]
 
 
+def test_memories_graded_irrelevant_are_followed_by_a_search():
+    retriever = _retriever(_hit("b"))
+
+    def judge(*, artifact_id, **kw):
+        level = "Highly relevant" if artifact_id == "b" else "Irrelevant"
+        flags = dict.fromkeys(("is_about", "is_supported", "is_useful"), True)
+        return {"level": level, **flags, "evidence_quote": "text b"}
+
+    evaluator = make_graded_rubric_evaluator(
+        judge=judge,
+        levels=("Highly relevant", "Irrelevant"),
+        relevant_level="Highly relevant",
+        unsupported_cap="Irrelevant",
+        min_quote_chars=1,
+    )
+    agent = make_search_agent(
+        {"s": retriever}, evaluator=evaluator, memory=_store("q", "a")
+    )
+    assert [h.artifact_id for h in agent("q")] == ["b"]
+
+
 # ----- what is journaled ------------------------------------------------------ #
 
 
@@ -145,6 +167,21 @@ def test_a_memory_that_was_dropped_then_found_again_is_a_new_find():
         "q"
     )
     assert _dates(store, "q") == {"a": 100.0}
+
+
+def test_a_memory_that_the_sweep_finds_too_is_journaled_as_found_today():
+    store, log = _store("cats", "a", embedder=lambda text: [1.0]), []
+    today = SearchHit("a", "k", 0.7, "text of today", {}, "s")
+    agent = make_search_agent(
+        {"s": _retriever(_hit("a", 0.2), today)},
+        evaluator=_keep_all(2),
+        memory=store,
+        run_log=log.append,
+    )
+    (hit,) = agent("dogs")
+    assert (hit.score, hit.text) == (0.7, "text of today")
+    assert _dates(store, "dogs") == {"a": 100.0} and _dates(store, "cats") == {"a": 1.0}
+    assert [len(r.recalled) for r in log] == [1, 0]
 
 
 def test_the_record_names_what_came_from_memory():

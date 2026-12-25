@@ -219,7 +219,8 @@ def make_graded_rubric_evaluator(
             min_quote_chars: the gates, see :func:`apply_gates`.
         relevant_level: the lowest level kept in ``Judgement.relevant``.
         refine: the back-edge policy ``(task, graded) -> SubTask | None``; by
-            default none, so the loop stops after one round.
+            default none, so the loop stops after one round. The verdict is
+            sufficient when it is ``None`` and something was kept.
         rng: the source of the per-call level order (seed it for reproducible
             prompts).
 
@@ -310,7 +311,7 @@ def make_graded_rubric_evaluator(
         refinement = refine(task, graded) if refine is not None else None
         return Judgement(
             relevant=relevant,
-            sufficient=refinement is None,
+            sufficient=refinement is None and bool(relevant),
             refinement=refinement,
             graded=graded,
         )
