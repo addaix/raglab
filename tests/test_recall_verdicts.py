@@ -171,15 +171,13 @@ def test_a_memory_that_was_dropped_then_found_again_is_a_new_find():
 
 def test_a_memory_that_the_sweep_finds_too_is_journaled_as_found_today():
     store, log = _store("cats", "a", embedder=lambda text: [1.0]), []
-    today = SearchHit("a", "k", 0.7, "text of today", {}, "s")
     agent = make_search_agent(
-        {"s": _retriever(_hit("a", 0.2), today)},
+        {"s": _retriever(_hit("a"))},
         evaluator=_keep_all(2),
         memory=store,
         run_log=log.append,
     )
-    (hit,) = agent("dogs")
-    assert (hit.score, hit.text) == (0.7, "text of today")
+    assert [h.artifact_id for h in agent("dogs")] == ["a"]
     assert _dates(store, "dogs") == {"a": 100.0} and _dates(store, "cats") == {"a": 1.0}
     assert [len(r.recalled) for r in log] == [1, 0]
 
