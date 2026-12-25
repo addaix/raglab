@@ -525,7 +525,8 @@ load is judged on its snippet.</p></li>
 :type refine: <span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Callable</span></code></a>[[<a class="reference internal" href="raglab.agent.html#raglab.agent.SubTask" title="raglab.agent.SubTask"><code class="xref py py-class docutils literal notranslate"><span class="pre">SubTask</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Mapping</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference internal" href="raglab.agent.html#raglab.agent.GradedLabel" title="raglab.agent.GradedLabel"><code class="xref py py-class docutils literal notranslate"><span class="pre">GradedLabel</span></code></a>]], <a class="reference internal" href="raglab.agent.html#raglab.agent.SubTask" title="raglab.agent.SubTask"><code class="xref py py-class docutils literal notranslate"><span class="pre">SubTask</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span>] | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span>
 :param refine: the back-edge policy <code class="docutils literal notranslate"><span class="pre">(task,</span> <span class="pre">graded)</span> <span class="pre">-&gt;</span> <span class="pre">SubTask</span> <span class="pre">|</span> <span class="pre">None</span></code>; by</p>
 <blockquote>
-<div><p>default none, so the loop stops after one round.</p>
+<div><p>default none, so the loop stops after one round. The verdict is
+sufficient when it is <code class="docutils literal notranslate"><span class="pre">None</span></code> and something was kept.</p>
 </div></blockquote>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -542,8 +543,8 @@ remembered for later rounds, so a kept hit is not re-judged (nor lost to a
 later failing call). <code class="docutils literal notranslate"><span class="pre">Judgement.graded</span></code> is keyed by <code class="docutils literal notranslate"><span class="pre">artifact_id</span></code>; an id
 found in several sources carries its best label. A reply that does not parse
 leaves the candidate ungraded (logged); when every judge call of a round
-raises, the first error is re-raised rather than returning an empty,
-“sufficient” round. This evaluator is for labelling a pool, not for cheap
+raises, the first error is re-raised rather than returning an empty
+round. This evaluator is for labelling a pool, not for cheap
 filtering.</p>
 </dd></dl>
 

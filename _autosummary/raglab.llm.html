@@ -501,7 +501,9 @@ sources known to share one score scale.</p></li>
 </dl>
 <p>Safe fallback: any judge error returns <code class="docutils literal notranslate"><span class="pre">refinement=None</span></code> — the control
 loop’s break condition — so a failing judge can never fabricate an endless
-loop. Sufficiency without a refinement query is likewise treated as a stop.</p>
+loop. “Insufficient” without a refinement query ends the sweep as well, and the
+verdict stays <code class="docutils literal notranslate"><span class="pre">sufficient=False</span></code>: hits recalled from a memory and refused that
+way are followed by a sweep.</p>
 </dd></dl>
 
 <dl class="py function">

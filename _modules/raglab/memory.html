@@ -717,7 +717,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">The retrieval index is purpose-free by design; the search agent is the one layer that</span>
 <span class="sd">sees *purpose* (the sub-task goal, the refinement chain, the evaluator's verdicts).</span>
 <span class="sd">Without memory, everything a run learned dies when it returns. A :class:`PurposeStore`</span>
-<span class="sd">keeps the precipitate: the hits each run committed to, as :class:`ExtractionUnit` s</span>
+<span class="sd">keeps the precipitate: the hits each run found and committed to, as :class:`ExtractionUnit` s</span>
 <span class="sd">keyed by purpose, carrying their provenance (``(source, artifact_id)`` plus the whole</span>
 <span class="sd">``SearchHit.to_dict()``, raw magnitudes only).</span>
 
@@ -932,7 +932,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    store of JSON files, ...). ``store[purpose]`` recalls from every *related*</span>
 <span class="sd">    purpose (the same one, or one whose embedding is at least ``min_relevance``</span>
 <span class="sd">    cosine-similar); ``store[purpose] = units`` replaces that purpose's units.</span>
-<span class="sd">    Calling the store with a :class:`RoundRecord` journals what the round kept.</span>
+<span class="sd">    Calling the store with a :class:`RoundRecord` journals what the round's sweep added.</span>
 <span class="sd">    """</span>
 
     <span class="n">backend</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
@@ -972,19 +972,24 @@ window.runMermaid = runMermaid;</script>
 
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">record</span><span class="p">:</span> <span class="n">RoundRecord</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""Journal a round's committed hits under its purpose (the RunLog sink).</span>
+<span class="w">        </span><span class="sd">"""Journal what a round's sweep added under its purpose (the RunLog sink).</span>
 
-<span class="sd">        The recall round (``round &lt; 0``) is not journaled: its hits are already</span>
-<span class="sd">        here, and re-writing them would reset their recency and copy a related</span>
-<span class="sd">        purpose's units into this one.</span>
+<span class="sd">        Hits that only the agent's memory brought (``record.recalled``, and the whole</span>
+<span class="sd">        recall round, ``round &lt; 0``) are not journaled: re-writing them would reset</span>
+<span class="sd">        their recency and copy a related purpose's units into this one. So a store used</span>
+<span class="sd">        as the ``run_log`` of an agent with another ``memory`` does not get them.</span>
 <span class="sd">        """</span>
-        <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">round</span> <span class="o">&gt;=</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">record</span><span class="o">.</span><span class="n">committed</span><span class="p">:</span>
+        <span class="n">recalled</span> <span class="o">=</span> <span class="p">{(</span><span class="n">h</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="n">h</span><span class="o">.</span><span class="n">artifact_id</span><span class="p">)</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">record</span><span class="o">.</span><span class="n">recalled</span><span class="p">}</span>
+        <span class="n">added</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="n">h</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">record</span><span class="o">.</span><span class="n">committed</span> <span class="k">if</span> <span class="p">(</span><span class="n">h</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="n">h</span><span class="o">.</span><span class="n">artifact_id</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">recalled</span>
+        <span class="p">]</span>
+        <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">round</span> <span class="o">&gt;=</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">added</span><span class="p">:</span>
             <span class="n">now</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">clock</span><span class="p">()</span>
             <span class="n">units</span> <span class="o">=</span> <span class="p">[</span>
                 <span class="n">ExtractionUnit</span><span class="p">(</span>
                     <span class="n">purpose</span><span class="o">=</span><span class="n">record</span><span class="o">.</span><span class="n">purpose</span><span class="p">,</span> <span class="n">hit</span><span class="o">=</span><span class="n">json_clean</span><span class="p">(</span><span class="n">h</span><span class="o">.</span><span class="n">to_dict</span><span class="p">()),</span> <span class="n">recorded_at</span><span class="o">=</span><span class="n">now</span>
                 <span class="p">)</span>
-                <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">record</span><span class="o">.</span><span class="n">committed</span>
+                <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">added</span>
             <span class="p">]</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">purpose</span><span class="p">,</span> <span class="n">units</span><span class="p">)</span>
 

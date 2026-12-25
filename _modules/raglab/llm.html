@@ -908,7 +908,9 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">    Safe fallback: any judge error returns ``refinement=None`` — the control</span>
 <span class="sd">    loop's break condition — so a failing judge can never fabricate an endless</span>
-<span class="sd">    loop. Sufficiency without a refinement query is likewise treated as a stop.</span>
+<span class="sd">    loop. "Insufficient" without a refinement query ends the sweep as well, and the</span>
+<span class="sd">    verdict stays ``sufficient=False``: hits recalled from a memory and refused that</span>
+<span class="sd">    way are followed by a sweep.</span>
 <span class="sd">    """</span>
     <span class="n">sel_kw</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">select_kwargs</span> <span class="ow">or</span> <span class="p">{})</span>
     <span class="c1"># The floor is handled here, not blindly forwarded: it must only ever meet</span>
@@ -965,13 +967,10 @@ window.runMermaid = runMermaid;</script>
             <span class="k">return</span> <span class="n">Judgement</span><span class="p">(</span>
                 <span class="n">relevant</span><span class="o">=</span><span class="n">relevant</span><span class="p">,</span> <span class="n">sufficient</span><span class="o">=</span><span class="n">selection</span><span class="o">.</span><span class="n">sufficient</span><span class="p">,</span> <span class="n">refinement</span><span class="o">=</span><span class="kc">None</span>
             <span class="p">)</span>
-        <span class="k">if</span> <span class="n">sufficient</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">refinement</span><span class="p">:</span>
-            <span class="k">return</span> <span class="n">Judgement</span><span class="p">(</span><span class="n">relevant</span><span class="o">=</span><span class="n">relevant</span><span class="p">,</span> <span class="n">sufficient</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">refinement</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">Judgement</span><span class="p">(</span>
-            <span class="n">relevant</span><span class="o">=</span><span class="n">relevant</span><span class="p">,</span>
-            <span class="n">sufficient</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-            <span class="n">refinement</span><span class="o">=</span><span class="n">SubTask</span><span class="p">(</span><span class="n">goal</span><span class="o">=</span><span class="n">refinement</span><span class="p">,</span> <span class="n">sources</span><span class="o">=</span><span class="n">task</span><span class="o">.</span><span class="n">sources</span><span class="p">),</span>
-        <span class="p">)</span>
+        <span class="n">requery</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">refinement</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">sufficient</span><span class="p">:</span>
+            <span class="n">requery</span> <span class="o">=</span> <span class="n">SubTask</span><span class="p">(</span><span class="n">goal</span><span class="o">=</span><span class="n">refinement</span><span class="p">,</span> <span class="n">sources</span><span class="o">=</span><span class="n">task</span><span class="o">.</span><span class="n">sources</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">Judgement</span><span class="p">(</span><span class="n">relevant</span><span class="o">=</span><span class="n">relevant</span><span class="p">,</span> <span class="n">sufficient</span><span class="o">=</span><span class="n">sufficient</span><span class="p">,</span> <span class="n">refinement</span><span class="o">=</span><span class="n">requery</span><span class="p">)</span>
 
     <span class="k">return</span> <span class="n">evaluator</span></div>
 

@@ -402,7 +402,7 @@
 <p>The retrieval index is purpose-free by design; the search agent is the one layer that
 sees <em>purpose</em> (the sub-task goal, the refinement chain, the evaluator’s verdicts).
 Without memory, everything a run learned dies when it returns. A <a class="reference internal" href="#raglab.memory.PurposeStore" title="raglab.memory.PurposeStore"><code class="xref py py-class docutils literal notranslate"><span class="pre">PurposeStore</span></code></a>
-keeps the precipitate: the hits each run committed to, as <a class="reference internal" href="#raglab.memory.ExtractionUnit" title="raglab.memory.ExtractionUnit"><code class="xref py py-class docutils literal notranslate"><span class="pre">ExtractionUnit</span></code></a> s
+keeps the precipitate: the hits each run found and committed to, as <a class="reference internal" href="#raglab.memory.ExtractionUnit" title="raglab.memory.ExtractionUnit"><code class="xref py py-class docutils literal notranslate"><span class="pre">ExtractionUnit</span></code></a> s
 keyed by purpose, carrying their provenance (<code class="docutils literal notranslate"><span class="pre">(source,</span> <span class="pre">artifact_id)</span></code> plus the whole
 <code class="docutils literal notranslate"><span class="pre">SearchHit.to_dict()</span></code>, raw magnitudes only).</p>
 <p>It is a <a class="reference internal" href="raglab.html#raglab.RunLog" title="raglab.agent.RunLog"><code class="xref py py-class docutils literal notranslate"><span class="pre">RunLog</span></code></a> sink (writes come from the run-log’s
@@ -530,7 +530,7 @@ observed need.</p>
 store of JSON files, …). <code class="docutils literal notranslate"><span class="pre">store[purpose]</span></code> recalls from every <em>related</em>
 purpose (the same one, or one whose embedding is at least <code class="docutils literal notranslate"><span class="pre">min_relevance</span></code>
 cosine-similar); <code class="docutils literal notranslate"><span class="pre">store[purpose]</span> <span class="pre">=</span> <span class="pre">units</span></code> replaces that purpose’s units.
-Calling the store with a <code class="xref py py-class docutils literal notranslate"><span class="pre">RoundRecord</span></code> journals what the round kept.</p>
+Calling the store with a <code class="xref py py-class docutils literal notranslate"><span class="pre">RoundRecord</span></code> journals what the round’s sweep added.</p>
 <dl class="field-list simple">
 </dl>
 <dl class="py method">

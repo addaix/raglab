@@ -293,7 +293,7 @@ Bases: [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html
 store of JSON files, …). `store[purpose]` recalls from every *related*
 purpose (the same one, or one whose embedding is at least `min_relevance`
 cosine-similar); `store[purpose] = units` replaces that purpose’s units.
-Calling the store with a [`RoundRecord`](#raglab.RoundRecord) journals what the round kept.
+Calling the store with a [`RoundRecord`](#raglab.RoundRecord) journals what the round’s sweep added.
 
 #### clock()
 
@@ -346,7 +346,7 @@ Produce the final ordering over the (cross-source) merged results.
 
 alias of `SearchHit`
 
-### *class* raglab.RoundRecord(purpose, round, goal, sources, sufficient, refinement, committed, graded=dict())
+### *class* raglab.RoundRecord(purpose, round, goal, sources, sufficient, refinement, committed, graded=dict(), recalled=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -359,6 +359,8 @@ round actually searched (a refinement, from round 1 on). `committed` holds the
 hits the evaluator kept, with their **raw** per-source magnitudes: the pool never
 carries fused scores, so neither does the record. Round `-1` is the recall
 round of an agent with a `memory`: its pool was recalled, not swept.
+`recalled` is the part of `committed` that only that memory brought: no round
+of this run’s sweep found it.
 
 #### to_dict()
 
@@ -585,7 +587,8 @@ An [`Evaluator`](raglab.agent.html.md#raglab.agent.Evaluator) that grades every 
 :type refine: [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`SubTask`](raglab.agent.html.md#raglab.agent.SubTask), [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`GradedLabel`](raglab.agent.html.md#raglab.agent.GradedLabel)]], [`SubTask`](raglab.agent.html.md#raglab.agent.SubTask) | [`None`](https://docs.python.org/3/builtins/constants.html#None)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 :param refine: the back-edge policy `(task, graded) -> SubTask | None`; by
 
-> default none, so the loop stops after one round.
+> default none, so the loop stops after one round. The verdict is
+> sufficient when it is `None` and something was kept.
 * **Parameters:**
   **rng** ([`Random`](https://docs.python.org/3/library/random.html#random.Random) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – the source of the per-call level order (seed it for reproducible
   prompts).
@@ -598,8 +601,8 @@ remembered for later rounds, so a kept hit is not re-judged (nor lost to a
 later failing call). `Judgement.graded` is keyed by `artifact_id`; an id
 found in several sources carries its best label. A reply that does not parse
 leaves the candidate ungraded (logged); when every judge call of a round
-raises, the first error is re-raised rather than returning an empty,
-“sufficient” round. This evaluator is for labelling a pool, not for cheap
+raises, the first error is re-raised rather than returning an empty
+round. This evaluator is for labelling a pool, not for cheap
 filtering.
 
 ### raglab.make_llm_evaluator(`*`, judge=None, select_strategy='conservative', select_kwargs=None, prerank=None, prompt='A search agent is pursuing this goal:\\n\\n{goal}\\n\\nA calibrated selector reviewed the retrieved candidates and committed to the\\nresults below (it abstained if this list is empty):\\n\\n{results}\\n\\nDecide whether these results are SUFFICIENT to satisfy the goal.\\n- If they are, reply with exactly: SUFFICIENT\\n- If they are not, reply with: INSUFFICIENT\\n  then, on the next line, a single improved search query that would retrieve what\\n  is still missing. Keep it a terse search phrase — no prose, no numbering.\\n', max_result_chars=500, \*\*prompt_function_kwargs)
@@ -641,7 +644,9 @@ becomes a `refinement` [`SubTask`](raglab.agent.html.md#raglab.agent.SubTask) ov
 
 Safe fallback: any judge error returns `refinement=None` — the control
 loop’s break condition — so a failing judge can never fabricate an endless
-loop. Sufficiency without a refinement query is likewise treated as a stop.
+loop. “Insufficient” without a refinement query ends the sweep as well, and the
+verdict stays `sufficient=False`: hits recalled from a memory and refused that
+way are followed by a sweep.
 
 ### raglab.make_llm_formulator(`*`, formulate=None, params=None, \*\*make_kwargs)
 

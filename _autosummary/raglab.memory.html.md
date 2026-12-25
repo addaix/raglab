@@ -5,7 +5,7 @@ Purpose-indexed memory: what past runs found, kept per purpose (raglab#6, stage 
 The retrieval index is purpose-free by design; the search agent is the one layer that
 sees *purpose* (the sub-task goal, the refinement chain, the evaluator’s verdicts).
 Without memory, everything a run learned dies when it returns. A [`PurposeStore`](#raglab.memory.PurposeStore)
-keeps the precipitate: the hits each run committed to, as [`ExtractionUnit`](#raglab.memory.ExtractionUnit) s
+keeps the precipitate: the hits each run found and committed to, as [`ExtractionUnit`](#raglab.memory.ExtractionUnit) s
 keyed by purpose, carrying their provenance (`(source, artifact_id)` plus the whole
 `SearchHit.to_dict()`, raw magnitudes only).
 
@@ -97,7 +97,7 @@ Bases: [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html
 store of JSON files, …). `store[purpose]` recalls from every *related*
 purpose (the same one, or one whose embedding is at least `min_relevance`
 cosine-similar); `store[purpose] = units` replaces that purpose’s units.
-Calling the store with a `RoundRecord` journals what the round kept.
+Calling the store with a `RoundRecord` journals what the round’s sweep added.
 
 #### clock()
 

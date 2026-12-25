@@ -89,7 +89,9 @@ becomes a `refinement` [`SubTask`](raglab.agent.html.md#raglab.agent.SubTask) ov
 
 Safe fallback: any judge error returns `refinement=None` — the control
 loop’s break condition — so a failing judge can never fabricate an endless
-loop. Sufficiency without a refinement query is likewise treated as a stop.
+loop. “Insufficient” without a refinement query ends the sweep as well, and the
+verdict stays `sufficient=False`: hits recalled from a memory and refused that
+way are followed by a sweep.
 
 ### raglab.llm.make_llm_formulator(`*`, formulate=None, params=None, \*\*make_kwargs)
 

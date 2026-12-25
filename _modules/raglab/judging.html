@@ -938,7 +938,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">            min_quote_chars: the gates, see :func:`apply_gates`.</span>
 <span class="sd">        relevant_level: the lowest level kept in ``Judgement.relevant``.</span>
 <span class="sd">        refine: the back-edge policy ``(task, graded) -&gt; SubTask | None``; by</span>
-<span class="sd">            default none, so the loop stops after one round.</span>
+<span class="sd">            default none, so the loop stops after one round. The verdict is</span>
+<span class="sd">            sufficient when it is ``None`` and something was kept.</span>
 <span class="sd">        rng: the source of the per-call level order (seed it for reproducible</span>
 <span class="sd">            prompts).</span>
 
@@ -948,8 +949,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    later failing call). ``Judgement.graded`` is keyed by ``artifact_id``; an id</span>
 <span class="sd">    found in several sources carries its best label. A reply that does not parse</span>
 <span class="sd">    leaves the candidate ungraded (logged); when every judge call of a round</span>
-<span class="sd">    raises, the first error is re-raised rather than returning an empty,</span>
-<span class="sd">    "sufficient" round. This evaluator is for labelling a pool, not for cheap</span>
+<span class="sd">    raises, the first error is re-raised rather than returning an empty</span>
+<span class="sd">    round. This evaluator is for labelling a pool, not for cheap</span>
 <span class="sd">    filtering.</span>
 <span class="sd">    """</span>
     <span class="n">levels</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">levels</span><span class="p">)</span>
@@ -1029,7 +1030,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">refinement</span> <span class="o">=</span> <span class="n">refine</span><span class="p">(</span><span class="n">task</span><span class="p">,</span> <span class="n">graded</span><span class="p">)</span> <span class="k">if</span> <span class="n">refine</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
         <span class="k">return</span> <span class="n">Judgement</span><span class="p">(</span>
             <span class="n">relevant</span><span class="o">=</span><span class="n">relevant</span><span class="p">,</span>
-            <span class="n">sufficient</span><span class="o">=</span><span class="n">refinement</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="n">sufficient</span><span class="o">=</span><span class="n">refinement</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">bool</span><span class="p">(</span><span class="n">relevant</span><span class="p">),</span>
             <span class="n">refinement</span><span class="o">=</span><span class="n">refinement</span><span class="p">,</span>
             <span class="n">graded</span><span class="o">=</span><span class="n">graded</span><span class="p">,</span>
         <span class="p">)</span>

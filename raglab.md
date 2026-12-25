@@ -1,4 +1,4 @@
-> built 2026-12-23 17:55 UTC from 84e0057 (main) · raglab 0.2.18. Details: build_info.json
+> built 2026-12-25 20:08 UTC from 382da61 (main) · raglab 0.2.18. Details: build_info.json
 
 # index.html.md
 
@@ -541,7 +541,7 @@ Bases: [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html
 store of JSON files, …). `store[purpose]` recalls from every *related*
 purpose (the same one, or one whose embedding is at least `min_relevance`
 cosine-similar); `store[purpose] = units` replaces that purpose’s units.
-Calling the store with a [`RoundRecord`](_autosummary/raglab.html.md#raglab.RoundRecord) journals what the round kept.
+Calling the store with a [`RoundRecord`](_autosummary/raglab.html.md#raglab.RoundRecord) journals what the round’s sweep added.
 
 #### clock()
 
@@ -594,7 +594,7 @@ Produce the final ordering over the (cross-source) merged results.
 
 alias of `SearchHit`
 
-### *class* raglab.RoundRecord(purpose, round, goal, sources, sufficient, refinement, committed, graded=dict())
+### *class* raglab.RoundRecord(purpose, round, goal, sources, sufficient, refinement, committed, graded=dict(), recalled=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -607,6 +607,8 @@ round actually searched (a refinement, from round 1 on). `committed` holds the
 hits the evaluator kept, with their **raw** per-source magnitudes: the pool never
 carries fused scores, so neither does the record. Round `-1` is the recall
 round of an agent with a `memory`: its pool was recalled, not swept.
+`recalled` is the part of `committed` that only that memory brought: no round
+of this run’s sweep found it.
 
 #### to_dict()
 
@@ -833,7 +835,8 @@ An [`Evaluator`](_autosummary/raglab.agent.html.md#raglab.agent.Evaluator) that 
 :type refine: [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`SubTask`](_autosummary/raglab.agent.html.md#raglab.agent.SubTask), [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`GradedLabel`](_autosummary/raglab.agent.html.md#raglab.agent.GradedLabel)]], [`SubTask`](_autosummary/raglab.agent.html.md#raglab.agent.SubTask) | [`None`](https://docs.python.org/3/builtins/constants.html#None)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 :param refine: the back-edge policy `(task, graded) -> SubTask | None`; by
 
-> default none, so the loop stops after one round.
+> default none, so the loop stops after one round. The verdict is
+> sufficient when it is `None` and something was kept.
 * **Parameters:**
   **rng** ([`Random`](https://docs.python.org/3/library/random.html#random.Random) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – the source of the per-call level order (seed it for reproducible
   prompts).
@@ -846,8 +849,8 @@ remembered for later rounds, so a kept hit is not re-judged (nor lost to a
 later failing call). `Judgement.graded` is keyed by `artifact_id`; an id
 found in several sources carries its best label. A reply that does not parse
 leaves the candidate ungraded (logged); when every judge call of a round
-raises, the first error is re-raised rather than returning an empty,
-“sufficient” round. This evaluator is for labelling a pool, not for cheap
+raises, the first error is re-raised rather than returning an empty
+round. This evaluator is for labelling a pool, not for cheap
 filtering.
 
 ### raglab.make_llm_evaluator(`*`, judge=None, select_strategy='conservative', select_kwargs=None, prerank=None, prompt='A search agent is pursuing this goal:\\n\\n{goal}\\n\\nA calibrated selector reviewed the retrieved candidates and committed to the\\nresults below (it abstained if this list is empty):\\n\\n{results}\\n\\nDecide whether these results are SUFFICIENT to satisfy the goal.\\n- If they are, reply with exactly: SUFFICIENT\\n- If they are not, reply with: INSUFFICIENT\\n  then, on the next line, a single improved search query that would retrieve what\\n  is still missing. Keep it a terse search phrase — no prose, no numbering.\\n', max_result_chars=500, \*\*prompt_function_kwargs)
@@ -889,7 +892,9 @@ becomes a `refinement` [`SubTask`](_autosummary/raglab.agent.html.md#raglab.agen
 
 Safe fallback: any judge error returns `refinement=None` — the control
 loop’s break condition — so a failing judge can never fabricate an endless
-loop. Sufficiency without a refinement query is likewise treated as a stop.
+loop. “Insufficient” without a refinement query ends the sweep as well, and the
+verdict stays `sufficient=False`: hits recalled from a memory and refused that
+way are followed by a sweep.
 
 ### raglab.make_llm_formulator(`*`, formulate=None, params=None, \*\*make_kwargs)
 
@@ -1942,7 +1947,8 @@ An [`Evaluator`](_autosummary/raglab.agent.html.md#raglab.agent.Evaluator) that 
 :type refine: [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`SubTask`](_autosummary/raglab.agent.html.md#raglab.agent.SubTask), [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`GradedLabel`](_autosummary/raglab.agent.html.md#raglab.agent.GradedLabel)]], [`SubTask`](_autosummary/raglab.agent.html.md#raglab.agent.SubTask) | [`None`](https://docs.python.org/3/builtins/constants.html#None)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 :param refine: the back-edge policy `(task, graded) -> SubTask | None`; by
 
-> default none, so the loop stops after one round.
+> default none, so the loop stops after one round. The verdict is
+> sufficient when it is `None` and something was kept.
 * **Parameters:**
   **rng** ([`Random`](https://docs.python.org/3/library/random.html#random.Random) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – the source of the per-call level order (seed it for reproducible
   prompts).
@@ -1955,8 +1961,8 @@ remembered for later rounds, so a kept hit is not re-judged (nor lost to a
 later failing call). `Judgement.graded` is keyed by `artifact_id`; an id
 found in several sources carries its best label. A reply that does not parse
 leaves the candidate ungraded (logged); when every judge call of a round
-raises, the first error is re-raised rather than returning an empty,
-“sufficient” round. This evaluator is for labelling a pool, not for cheap
+raises, the first error is re-raised rather than returning an empty
+round. This evaluator is for labelling a pool, not for cheap
 filtering.
 
 
@@ -2053,7 +2059,9 @@ becomes a `refinement` [`SubTask`](_autosummary/raglab.agent.html.md#raglab.agen
 
 Safe fallback: any judge error returns `refinement=None` — the control
 loop’s break condition — so a failing judge can never fabricate an endless
-loop. Sufficiency without a refinement query is likewise treated as a stop.
+loop. “Insufficient” without a refinement query ends the sweep as well, and the
+verdict stays `sufficient=False`: hits recalled from a memory and refused that
+way are followed by a sweep.
 
 ### raglab.llm.make_llm_formulator(`*`, formulate=None, params=None, \*\*make_kwargs)
 
@@ -2090,7 +2098,7 @@ Purpose-indexed memory: what past runs found, kept per purpose (raglab#6, stage 
 The retrieval index is purpose-free by design; the search agent is the one layer that
 sees *purpose* (the sub-task goal, the refinement chain, the evaluator’s verdicts).
 Without memory, everything a run learned dies when it returns. A [`PurposeStore`](_autosummary/raglab.memory.html.md#raglab.memory.PurposeStore)
-keeps the precipitate: the hits each run committed to, as [`ExtractionUnit`](_autosummary/raglab.memory.html.md#raglab.memory.ExtractionUnit) s
+keeps the precipitate: the hits each run found and committed to, as [`ExtractionUnit`](_autosummary/raglab.memory.html.md#raglab.memory.ExtractionUnit) s
 keyed by purpose, carrying their provenance (`(source, artifact_id)` plus the whole
 `SearchHit.to_dict()`, raw magnitudes only).
 
@@ -2182,7 +2190,7 @@ Bases: [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html
 store of JSON files, …). `store[purpose]` recalls from every *related*
 purpose (the same one, or one whose embedding is at least `min_relevance`
 cosine-similar); `store[purpose] = units` replaces that purpose’s units.
-Calling the store with a `RoundRecord` journals what the round kept.
+Calling the store with a `RoundRecord` journals what the round’s sweep added.
 
 #### clock()
 
@@ -2567,18 +2575,20 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-23 17:55 UTC** from commit 84e0057 on branch main, for **raglab 0.2.18** (from pyproject.toml).
+This documentation was built on **2026-12-25 20:08 UTC** from commit 382da61 on branch main, for **raglab 0.2.18** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.2.18) is behind the latest release on PyPI (0.2.19): `pip install raglab` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 84e0057eca49efaa7a04be19bfae83bde485f89a |
+| Commit              | 382da61b0d65ed6003dbbe6cf949045c402118df |
 | Branch              | main                                     |
-| Tags at this commit | 0.2.18                                   |
+| Tags at this commit | none                                     |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/addaix/raglab         |
 
@@ -2587,9 +2597,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/raglab                                                                 |
-| Run          | 51399111205                                                                   |
+| Run          | 51841090983                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | b7f8f18f34eaa5ddb21c887c2ab9e2447e50fd4e (in the history of the built commit) |
+| Event commit | 382da61b0d65ed6003dbbe6cf949045c402118df (in the history of the built commit) |
 
 ## Tools
 
@@ -2614,13 +2624,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.2.18, the same as the documented version.
+Latest release: 0.2.19, newer than the documented version (0.2.18).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/raglab && cd raglab
-git checkout 84e0057eca49efaa7a04be19bfae83bde485f89a
+git checkout 382da61b0d65ed6003dbbe6cf949045c402118df
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

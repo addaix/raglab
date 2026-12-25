@@ -102,7 +102,8 @@ An [`Evaluator`](raglab.agent.html.md#raglab.agent.Evaluator) that grades every 
 :type refine: [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`SubTask`](raglab.agent.html.md#raglab.agent.SubTask), [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`GradedLabel`](raglab.agent.html.md#raglab.agent.GradedLabel)]], [`SubTask`](raglab.agent.html.md#raglab.agent.SubTask) | [`None`](https://docs.python.org/3/builtins/constants.html#None)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 :param refine: the back-edge policy `(task, graded) -> SubTask | None`; by
 
-> default none, so the loop stops after one round.
+> default none, so the loop stops after one round. The verdict is
+> sufficient when it is `None` and something was kept.
 * **Parameters:**
   **rng** ([`Random`](https://docs.python.org/3/library/random.html#random.Random) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – the source of the per-call level order (seed it for reproducible
   prompts).
@@ -115,6 +116,6 @@ remembered for later rounds, so a kept hit is not re-judged (nor lost to a
 later failing call). `Judgement.graded` is keyed by `artifact_id`; an id
 found in several sources carries its best label. A reply that does not parse
 leaves the candidate ungraded (logged); when every judge call of a round
-raises, the first error is re-raised rather than returning an empty,
-“sufficient” round. This evaluator is for labelling a pool, not for cheap
+raises, the first error is re-raised rather than returning an empty
+round. This evaluator is for labelling a pool, not for cheap
 filtering.

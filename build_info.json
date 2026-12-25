@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-23T17:55:25Z",
+  "built_at": "2026-12-25T20:08:45Z",
   "package": {
     "name": "raglab",
     "version": "0.2.18",
@@ -9,26 +9,24 @@
   },
   "git": {
     "available": true,
-    "commit": "84e0057eca49efaa7a04be19bfae83bde485f89a",
-    "short_commit": "84e0057",
+    "commit": "382da61b0d65ed6003dbbe6cf949045c402118df",
+    "short_commit": "382da61",
     "branch": "main",
-    "tags": [
-      "0.2.18"
-    ],
+    "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/raglab",
-    "commit_url": "https://github.com/addaix/raglab/commit/84e0057eca49efaa7a04be19bfae83bde485f89a",
+    "commit_url": "https://github.com/addaix/raglab/commit/382da61b0d65ed6003dbbe6cf949045c402118df",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/raglab",
-    "sha": "b7f8f18f34eaa5ddb21c887c2ab9e2447e50fd4e",
+    "sha": "382da61b0d65ed6003dbbe6cf949045c402118df",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "51399111205",
-    "run_url": "https://github.com/addaix/raglab/actions/runs/51399111205",
+    "run_id": "51841090983",
+    "run_url": "https://github.com/addaix/raglab/actions/runs/51841090983",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -62,14 +60,16 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.2.18",
-    "relation": "same",
+    "latest": "0.2.19",
+    "relation": "behind",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/raglab && cd raglab\ngit checkout 84e0057eca49efaa7a04be19bfae83bde485f89a\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/raglab && cd raglab\ngit checkout 382da61b0d65ed6003dbbe6cf949045c402118df\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": true,
-    "notes": []
+    "aligned": false,
+    "notes": [
+      "The documented version (0.2.18) is behind the latest release on PyPI (0.2.19): `pip install raglab` gives newer code than these docs describe."
+    ]
   }
 }
