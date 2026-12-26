@@ -216,10 +216,11 @@ class PurposeStore(MutableMapping):
     def __call__(self, record: RoundRecord) -> None:
         """Journal what a round's sweep added under its purpose (the RunLog sink).
 
-        Hits that only the agent's memory brought (``record.recalled``, and the whole
-        recall round, ``round < 0``) are not journaled: re-writing them would reset
-        their recency and copy a related purpose's units into this one. So a store used
-        as the ``run_log`` of an agent with another ``memory`` does not get them.
+        Hits that only the agent's memory brought (``record.recalled``, which has also
+        those that a sweep found without their text, and the whole recall round,
+        ``round < 0``) are not journaled: re-writing them would reset their recency and
+        copy a related purpose's units into this one. So a store used as the ``run_log``
+        of an agent with another ``memory`` does not get them.
         """
         recalled = {(h.source, h.artifact_id) for h in record.recalled}
         added = [

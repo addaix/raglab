@@ -224,7 +224,7 @@ class RoundRecord:
     carries fused scores, so neither does the record. Round ``-1`` is the recall
     round of an agent with a ``memory``: its pool was recalled, not swept.
     ``recalled`` is the part of ``committed`` that only that memory brought: no round
-    of this run's sweep found it.
+    of this run's sweep found it, or only without the text that the memory has.
     """
 
     purpose: str
@@ -599,7 +599,7 @@ def _with_todays_text(
     The sweep's best copy takes the place itself, rather than compete for the rest of
     the budget. A remembered text that any of the sweep's copies still has stays: an
     artifact has several surfaces, and each query may find another one. A copy without
-    a text replaces nothing; one without a score gets the score of the hit it replaces.
+    a text replaces nothing; one without a score gets the best remembered one.
     Today's copy is there once, also when several remembered hits make place for it.
 
     >>> from ir import SearchHit
@@ -625,9 +625,10 @@ def _with_todays_text(
         copy = max(copies, key=_rank_key)
         if (*key, copy.text) not in there:
             there.add((*key, copy.text))
-            out.append(
-                copy if copy.score is not None else replace(copy, score=hit.score)
-            )
+            if _rank_key(copy) == -math.inf:
+                parts = [h for h in kept if (h.source, h.artifact_id) == key]
+                copy = replace(copy, score=max(parts, key=_rank_key).score)
+            out.append(copy)
     return out
 
 

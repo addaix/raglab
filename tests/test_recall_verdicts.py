@@ -434,19 +434,38 @@ def test_today_s_copy_is_there_once(found, texts):
 
     memory = _Parts(_text("part 1"), _text("part 2"))
     sources = {"s": _retriever(*map(_text, found))}
-    every_part = lambda hits, limit: list(hits)[:limit]  # the default keeps one
+
+    def every_part(hits, limit):  # the default keeps one
+        return list(hits)[:limit]
+
     make_search_agent(
         sources, evaluator=evaluator, memory=memory, pool_cap=every_part
     )("q")
     assert seen == [["part 1", "part 2"], texts]
 
 
-def test_a_copy_without_a_score_gets_the_remembered_one():
+@pytest.mark.parametrize(
+    "score, expected",
+    [(None, 0.7), (float("nan"), 0.7), (0.0, 0.0), (-1.0, -1.0), (0.5, 0.5)],
+)
+def test_a_copy_without_a_score_gets_the_remembered_one(score, expected):
     store = _remembering("q", _text("old", score=0.7))
-    sources = {"s": _retriever(_text("new", score=None))}
+    sources = {"s": _retriever(_text("new", score=score))}
     agent = make_search_agent(sources, evaluator=_keep_all(2), memory=store)
     (hit,) = agent("q")
-    assert (hit.text, hit.score) == ("new", 0.7)
+    assert (hit.text, hit.score) == ("new", expected)
+
+
+def test_a_copy_without_a_score_gets_the_best_of_the_remembered_parts():
+    memory = _Parts(_text("part 1", score=0.2), _text("part 2", score=0.9))
+    sources = {"s": _retriever(_text("new", score=None))}
+    (hit,) = make_search_agent(
+        sources,
+        evaluator=_keep_all(3),
+        memory=memory,
+        pool_cap=lambda hits, limit: list(hits)[:limit],
+    )("q")
+    assert (hit.text, hit.score) == ("new", 0.9)
 
 
 @pytest.mark.parametrize("nothing", [None, ""])
