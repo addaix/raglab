@@ -33,8 +33,8 @@ authors = [
     { name = "thorwhalen" },
 ]
 # raglab orchestrates retrieval via `ir` (the retrieval substrate). LLM
-# strategies (Planner/Formulator/Evaluator) use `oa` lazily — the `llm` extra
-# below — so `import raglab` stays offline by default.
+# strategies are lazy: the evaluators use `oa` (the `llm` extra below), the
+# formulator uses `aix` through ir. So `import raglab` stays offline by default.
 dependencies = [
     "ir>=0.1.16",
 ]

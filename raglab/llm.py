@@ -6,7 +6,7 @@ that turn that slice into a real agent — query understanding and the back-edge
 
 - :func:`make_llm_formulator` — query rewrite / expand / HyDE. A thin adapter
   over ir's :func:`ir.make_llm_formulator` (the ``formulate=`` seam, ir_09 §3):
-  ir owns the lazy-:mod:`oa` rewriter and the identity fallback; raglab only
+  ir owns the rewriter (built lazily on :mod:`aix`) and the identity fallback; raglab only
   adapts the shape ``str -> str | [str]`` to the role contract
   ``(SubTask, source) -> [LowLevelQuery]``.
 - :func:`make_llm_evaluator` — sufficiency + refinement. ``ir.select`` owns the
@@ -26,7 +26,8 @@ Two load-bearing boundaries (ir ↔ raglab), guarded here:
    and re-queries.
 
 Both builders mirror :func:`ir.select.make_llm_selector`: an injectable callable
-(a test double, or your own router), built lazily on :mod:`oa` only when omitted
+(a test double, or your own router), built lazily only when omitted, on :mod:`aix`
+(the formulator, through ir) or :mod:`oa` (the evaluator)
 (so ``import raglab`` stays offline), with a **safe fallback** — a formulator must
 never make retrieval worse than the raw query, and an evaluator must never
 fabricate an endless loop (on any failure it returns no refinement, which is the
@@ -88,7 +89,7 @@ def make_llm_formulator(
         formulate: an injectable ir-style formulator (a test double, or one you
             built). When omitted it is built once via
             :func:`ir.make_llm_formulator` (``**make_kwargs`` are forwarded —
-            e.g. ``n``, ``prompt``, ``rewriter``); that call is offline (``oa`` is
+            e.g. ``n``, ``prompt``, ``rewriter``); that call is offline (``aix`` is
             imported lazily only when the formulator is *invoked*), so
             ``import raglab`` stays offline.
         params: per-call retriever overrides (e.g. ``{"mode": "hybrid", "k": 5}``)

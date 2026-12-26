@@ -204,3 +204,165 @@ def test_subagents_journal_only_what_they_swept():
     )
     agent("q")
     assert _dates(store, "q") == {"old": 1.0, "new": 100.0, "other": 100.0}
+
+
+# ----- a text that changed since it was remembered ---------------------------- #
+
+
+def _text(text, aid="a", score=0.9):
+    return SearchHit(aid, "k", score, text, {}, "s")
+
+
+def _remembering(purpose, *hits):
+    store = PurposeStore(clock=lambda: 100.0)
+    store.write(purpose, [ExtractionUnit(purpose, h.to_dict(), 1.0) for h in hits])
+    return store
+
+
+def _texts(store, purpose):
+    """``{artifact_id: text}`` of the units kept under exactly ``purpose``."""
+    records = {r["purpose"]: r["units"] for r in store.backend.values()}
+    return {u["hit"]["artifact_id"]: u["hit"]["text"] for u in records.get(purpose, [])}
+
+
+def test_today_s_text_takes_the_place_of_the_remembered_one():
+    store, log, pools = _remembering("q", _text("OLD: no answer")), [], []
+
+    def evaluator(task, pool):
+        pools.append([h.text for h in pool])
+        answered = [h for h in pool if "NEW" in h.text]
+        return Judgement(relevant=answered or list(pool), sufficient=bool(answered))
+
+    agent = make_search_agent(
+        {"s": _retriever(_text("NEW: part", score=0.5), _text("NEW: the answer"))},
+        evaluator=evaluator,
+        memory=store,
+        run_log=log.append,
+    )
+    assert [h.text for h in agent("q")] == ["NEW: the answer"]
+    assert pools == [["OLD: no answer"], ["NEW: the answer"]]
+    assert _texts(store, "q") == {"a": "NEW: the answer"}
+    assert _dates(store, "q") == {"a": 100.0} and log[-1].recalled == ()
+
+
+def test_a_remembered_text_that_the_sweep_still_finds_stays():
+    store = _remembering("q", _text("one part", score=0.4))
+    found = _retriever(_text("another part", score=0.9), _text("one part", score=0.4))
+    agent = make_search_agent({"s": found}, evaluator=_keep_all(2), memory=store)
+    assert [h.text for h in agent("q")] == ["one part"]
+
+
+def test_today_s_text_needs_no_free_place_in_the_budget():
+    from raglab import Budget
+
+    store = _remembering("q", _text("OLD", score=0.1))
+    agent = make_search_agent(
+        {"s": _retriever(_text("NEW", score=0.1), _hit("b", 0.9), _hit("c", 0.8))},
+        evaluator=_keep_all(9),
+        memory=store,
+        budget=Budget(max_results_per_task=2, max_rounds=1),
+    )
+    assert {h.text for h in agent("q")} == {"NEW", "text b"}
+
+
+def test_a_later_round_s_other_part_does_not_replace_what_this_run_kept():
+    parts = iter([[_text("first part", score=0.4)], [_text("second part")]])
+
+    def evaluator(task, pool):
+        again = SubTask(task.goal + " more", task.sources)
+        return Judgement(relevant=list(pool), sufficient=False, refinement=again)
+
+    from raglab import Budget
+
+    agent = make_search_agent(
+        {"s": lambda query, **kw: next(parts)},
+        evaluator=evaluator,
+        budget=Budget(max_rounds=2),
+    )
+    assert [h.text for h in agent("q")] == ["first part"]
+
+
+def _content_judge(judged):
+    """Grades by the content alone, noting each one it is shown in ``judged``."""
+
+    def judge(*, content, **kw):
+        judged.append(content)
+        level = "core" if "answer:" in content else "none"
+        flags = dict.fromkeys(("is_about", "is_supported", "is_useful"), True)
+        return {"level": level, **flags, "evidence_quote": content}
+
+    return judge
+
+
+def test_a_changed_text_is_judged_again_and_an_unchanged_one_is_not():
+    judged = []
+    evaluator = make_graded_rubric_evaluator(
+        judge=_content_judge(judged), relevant_level="none"
+    )
+    old, new = _text("OLD: nothing here"), _text("NEW answer: here")
+    levels = [
+        evaluator(SubTask("q", ("s",)), [hit]).graded["a"].level
+        for hit in (old, new, old, new)
+    ]
+    assert levels == ["none", "core", "none", "core"]
+    assert judged == [old.text, new.text]
+
+
+def test_a_remembered_label_does_not_go_on_today_s_text():
+    judged = []
+    evaluator = make_graded_rubric_evaluator(judge=_content_judge(judged))
+    store = _remembering("q", _text("OLD: nothing here"))
+    agent = make_search_agent(
+        {"s": _retriever(_text("NEW answer: here"))}, evaluator=evaluator, memory=store
+    )
+    assert [h.text for h in agent("q")] == ["NEW answer: here"]
+    assert judged == ["OLD: nothing here", "NEW answer: here"]
+
+
+@pytest.mark.parametrize("first", ["one part", "the body"])  # it may be all of it
+def test_a_label_given_on_a_body_holds_for_every_snippet(first):
+    judged, loads = [], iter(["the body"])  # the body is read once, too
+    evaluator = make_graded_rubric_evaluator(
+        judge=_content_judge(judged),
+        relevant_level="none",
+        disclose_kwargs={"loader": lambda metadata: next(loads)},
+    )
+    for snippet in (first, "another part"):
+        judgement = evaluator(SubTask("q", ("s",)), [_text(snippet)])
+        assert [h.text for h in judgement.relevant] == [snippet]
+    assert judged == ["the body"]
+
+
+@pytest.mark.parametrize("nothing", ["", None])
+def test_a_label_given_on_no_text_does_not_hold_for_a_later_one(nothing):
+    judged = []
+    evaluator = make_graded_rubric_evaluator(
+        judge=_content_judge(judged), relevant_level="none"
+    )
+    task = SubTask("q", ("s",))
+    evaluator(task, [_text(nothing)])
+    assert evaluator(task, [_text("NEW answer: here")]).graded["a"].level == "core"
+
+
+@pytest.mark.parametrize("nan", [None, float("nan")])
+def test_today_s_best_copy_is_one_with_a_score(nan):
+    store = _remembering("q", _text("OLD"))
+    copies = _retriever(_text("NEW, unscored", score=nan), _text("NEW", score=0.9))
+    seen = []
+
+    def evaluator(task, pool):
+        seen.append([h.text for h in pool])
+        return Judgement(relevant=list(pool), sufficient=len(seen) > 1)
+
+    make_search_agent({"s": copies}, evaluator=evaluator, memory=store)("q")
+    assert seen == [["OLD"], ["NEW"]]
+
+
+@pytest.mark.parametrize("text", ["", None])
+def test_a_copy_without_a_text_replaces_nothing(text):
+    store = _remembering("q", _text("OLD"))
+    agent = make_search_agent(
+        {"s": _retriever(_text(text))}, evaluator=_keep_all(2), memory=store
+    )
+    assert [h.text for h in agent("q")] == ["OLD"]
+    assert _texts(store, "q") == {"a": "OLD"}
