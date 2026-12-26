@@ -319,21 +319,17 @@ def test_a_remembered_label_does_not_go_on_today_s_text():
     assert judged == ["OLD: nothing here", "NEW answer: here"]
 
 
-def test_what_counts_is_what_the_judge_reads():
-    """Of an artifact with a body, another snippet is not judged; another body is."""
-    judged, bodies = [], {"a": "body, first"}
+def test_a_label_given_on_a_body_holds_for_every_snippet():
+    judged, loads = [], iter(["the body"])  # the body is read once, too
     evaluator = make_graded_rubric_evaluator(
         judge=_content_judge(judged),
         relevant_level="none",
-        disclose_kwargs={"loader": lambda metadata: bodies["a"]},
+        disclose_kwargs={"loader": lambda metadata: next(loads)},
     )
-    task = SubTask("q", ("s",))
     for snippet in ("one part", "another part"):
-        evaluator(task, [_text(snippet)])
-    assert judged == ["body, first"]
-    bodies["a"] = "body with the answer: here"
-    assert evaluator(task, [_text("one part")]).graded["a"].level == "core"
-    assert judged == ["body, first", "body with the answer: here"]
+        judgement = evaluator(SubTask("q", ("s",)), [_text(snippet)])
+        assert [h.text for h in judgement.relevant] == [snippet]
+    assert judged == ["the body"]
 
 
 @pytest.mark.parametrize("nan", [None, float("nan")])

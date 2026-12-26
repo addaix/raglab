@@ -224,12 +224,11 @@ def make_graded_rubric_evaluator(
         rng: the source of the per-call level order (seed it for reproducible
             prompts).
 
-    Every candidate is judged once per goal and content: one judge call per (source,
-    artifact) the first time it appears in a pool for that goal, and one more when
-    what the judge reads of it is no longer the same. That is its disclosed content,
-    read again each round; a candidate with nothing to load is judged on its snippet,
-    so another snippet of it costs a call. Its label is remembered for later rounds, so a kept hit is not re-judged (nor lost to a
-    later failing call). ``Judgement.graded`` is keyed by ``artifact_id``; an id
+    Every candidate is judged once per goal: one judge call per (source,
+    artifact) the first time it appears in a pool for that goal, its label
+    remembered for later rounds, so a kept hit is not re-judged (nor lost to a
+    later failing call). A candidate with nothing to load is judged on its snippet,
+    and its label holds for that snippet: with another one, it is judged again. ``Judgement.graded`` is keyed by ``artifact_id``; an id
     found in several sources carries its best label. A reply that does not parse
     leaves the candidate ungraded (logged); when every judge call of a round
     raises, the first error is re-raised rather than returning an empty
@@ -247,7 +246,15 @@ def make_graded_rubric_evaluator(
     rng = rng if rng is not None else random.Random()
     disclose_kwargs = dict(disclose_kwargs or {})
     state: dict[str, GradedJudge] = {}
-    memo: dict[tuple[str, str | None, str, str], GradedLabel] = {}
+    # the last part of a key is the snippet that was judged, None for a loaded body
+    memo: dict[tuple[str, str | None, str, str | None], GradedLabel] = {}
+
+    def label_of(task: SubTask, hit: Result) -> GradedLabel | None:
+        for judged_on in (None, hit.text):
+            label = memo.get((task.goal, hit.source, hit.artifact_id, judged_on))
+            if label is not None:
+                return label
+        return None
 
     def ask(**kwargs: Any) -> Mapping[str, Any] | str:
         if judge is not None:
@@ -258,15 +265,12 @@ def make_graded_rubric_evaluator(
 
     def evaluator(task: SubTask, results: Sequence[Result]) -> Judgement:
         hits = best_per_artifact(results)
-        contents = _contents(hits, disclose_level, disclose_kwargs) if hits else []
-        shown_of = {
-            (task.goal, h.source, h.artifact_id, str(content)[:max_content_chars]): h
-            for h, content in zip(hits, contents, strict=True)
-        }
-        todo = {key: hit for key, hit in shown_of.items() if key not in memo}
+        todo = [h for h in hits if label_of(task, h) is None]
+        contents = _contents(todo, disclose_level, disclose_kwargs) if todo else []
         errors: list[Exception] = []
-        for key, hit in todo.items():
-            content = key[-1]
+        for hit, content in zip(todo, contents, strict=True):
+            judged_on = hit.text if content == hit.text else None
+            content = str(content)[:max_content_chars]
             shown = list(levels)
             rng.shuffle(shown)
             try:
@@ -286,7 +290,7 @@ def make_graded_rubric_evaluator(
             except (ValueError, TypeError, AttributeError) as error:
                 _log.warning("unusable judge reply on %s: %s", hit.artifact_id, error)
                 continue  # left ungraded: never guess a level
-            memo[key] = apply_gates(
+            memo[(task.goal, hit.source, hit.artifact_id, judged_on)] = apply_gates(
                 proposed,
                 content,
                 levels=levels,
@@ -298,9 +302,9 @@ def make_graded_rubric_evaluator(
         if todo and len(errors) == len(todo):
             raise errors[0]
         labels = {
-            (h.source, h.artifact_id): memo[key]
-            for key, h in shown_of.items()
-            if key in memo
+            (h.source, h.artifact_id): label
+            for h in hits
+            if (label := label_of(task, h)) is not None
         }
         graded: dict[str, GradedLabel] = {}
         for (_, aid), label in labels.items():
