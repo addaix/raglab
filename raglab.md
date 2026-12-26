@@ -1,4 +1,4 @@
-> built 2026-12-26 03:26 UTC from f8e03fd (main) · raglab 0.2.21. Details: build_info.json
+> built 2026-12-26 03:49 UTC from f292481 (main) · raglab 0.2.22. Details: build_info.json
 
 # index.html.md
 
@@ -608,7 +608,7 @@ hits the evaluator kept, with their **raw** per-source magnitudes: the pool neve
 carries fused scores, so neither does the record. Round `-1` is the recall
 round of an agent with a `memory`: its pool was recalled, not swept.
 `recalled` is the part of `committed` that only that memory brought: no round
-of this run’s sweep found it.
+of this run’s sweep found it, or only without the text that the memory has.
 
 #### to_dict()
 
@@ -2627,16 +2627,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-26 03:26 UTC** from commit f8e03fd on branch main, for **raglab 0.2.21** (from pyproject.toml).
+This documentation was built on **2026-12-26 03:49 UTC** from commit f292481 on branch main, for **raglab 0.2.22** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.2.22) is behind the latest release on PyPI (0.2.23): `pip install raglab` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | f8e03fd3ba7bb33afaa7d01a4611a29fb20bc439 |
+| Commit              | f29248150dbf8bce34507d3b84c737f619edd4aa |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -2647,9 +2649,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/raglab                                                                 |
-| Run          | 51890086176                                                                   |
+| Run          | 51892513873                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | f8e03fd3ba7bb33afaa7d01a4611a29fb20bc439 (in the history of the built commit) |
+| Event commit | f29248150dbf8bce34507d3b84c737f619edd4aa (in the history of the built commit) |
 
 ## Tools
 
@@ -2674,13 +2676,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.2.21, the same as the documented version.
+Latest release: 0.2.23, newer than the documented version (0.2.22).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/raglab && cd raglab
-git checkout f8e03fd3ba7bb33afaa7d01a4611a29fb20bc439
+git checkout f29248150dbf8bce34507d3b84c737f619edd4aa
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

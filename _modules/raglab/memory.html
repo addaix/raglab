@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=84986ecb"></script>
+    <script src="../../_static/documentation_options.js?v=b360e4a1"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.2.21" />
+  <meta name="docsearch:version" content="0.2.22" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -974,10 +974,11 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">record</span><span class="p">:</span> <span class="n">RoundRecord</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Journal what a round's sweep added under its purpose (the RunLog sink).</span>
 
-<span class="sd">        Hits that only the agent's memory brought (``record.recalled``, and the whole</span>
-<span class="sd">        recall round, ``round &lt; 0``) are not journaled: re-writing them would reset</span>
-<span class="sd">        their recency and copy a related purpose's units into this one. So a store used</span>
-<span class="sd">        as the ``run_log`` of an agent with another ``memory`` does not get them.</span>
+<span class="sd">        Hits that only the agent's memory brought (``record.recalled``, which has also</span>
+<span class="sd">        those that a sweep found without their text, and the whole recall round,</span>
+<span class="sd">        ``round &lt; 0``) are not journaled: re-writing them would reset their recency and</span>
+<span class="sd">        copy a related purpose's units into this one. So a store used as the ``run_log``</span>
+<span class="sd">        of an agent with another ``memory`` does not get them.</span>
 <span class="sd">        """</span>
         <span class="n">recalled</span> <span class="o">=</span> <span class="p">{(</span><span class="n">h</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="n">h</span><span class="o">.</span><span class="n">artifact_id</span><span class="p">)</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">record</span><span class="o">.</span><span class="n">recalled</span><span class="p">}</span>
         <span class="n">added</span> <span class="o">=</span> <span class="p">[</span>

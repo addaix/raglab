@@ -17,7 +17,7 @@
 - [raglab.recipes](_autosummary/raglab.recipes.html.md): Recipes: whole workflows composed from raglab’s roles, ready to call.
 - [raglab.recipes.corpus_labeling](_autosummary/raglab.recipes.corpus_labeling.html.md): Label a corpus against a topic, facet by facet, with a graded judge (raglab#8, part B).
 - [For AI agents](ai-agents.html.md): raglab ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-26 03:26 UTC from commit f8e03fd on branch main, for raglab ...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-26 03:49 UTC from commit f292481 on branch main, for raglab ...
 
 ## Optional
 

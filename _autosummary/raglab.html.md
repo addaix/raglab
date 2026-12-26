@@ -360,7 +360,7 @@ hits the evaluator kept, with their **raw** per-source magnitudes: the pool neve
 carries fused scores, so neither does the record. Round `-1` is the recall
 round of an agent with a `memory`: its pool was recalled, not swept.
 `recalled` is the part of `committed` that only that memory brought: no round
-of this run’s sweep found it.
+of this run’s sweep found it, or only without the text that the memory has.
 
 #### to_dict()
 
