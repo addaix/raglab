@@ -20,7 +20,9 @@ Nothing here touches ``ir``; the corpus is read through a retriever
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping
+import sys
+import warnings
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -37,6 +39,7 @@ from ..agent import (
     SingleContextAgent,
     SubTask,
     identity_formulator,
+    rank_fair_cap,
 )
 from ..judging import DEFAULT_LEVELS, make_graded_rubric_evaluator
 
@@ -120,7 +123,10 @@ def label_corpus(
         reformulate: gap-driven reformulation; when a facet has fewer than
             ``min_covered`` labels at ``coverage_level`` it gets a new query, which
             becomes the facet's next sub-task. ``None`` (default): one round each.
-        budget: the loop bounds (``max_rounds`` caps the reformulations).
+        budget: the loop bounds (``max_rounds`` caps the reformulations). ``None``
+            (default) judges every candidate that the queries retrieve, with one judge
+            call each. A budget's ``max_results_per_task`` holds back what is over it;
+            a warning says how many candidates it kept from the judge.
         **evaluator_kwargs: forwarded to
             :func:`~raglab.judging.make_graded_rubric_evaluator` (``rubric``,
             ``calibration_offset``, ``disclose_kwargs``, ``rng``, ...).
@@ -152,13 +158,21 @@ def label_corpus(
     def covered(name: str) -> int:
         return sum(levels.index(g.level) <= cut for g in seen[name].values())
 
-    max_rounds = (budget if budget is not None else Budget()).max_rounds
+    if budget is None:
+        budget = Budget(max_results_per_task=sys.maxsize)
+    found: list[str] = []  # in the round that is about to be judged, before the budget
+    not_judged: dict[str, set[str]] = {name: set() for name in goals}
+    offered: dict[str, set[str]] = {name: set() for name in goals}
+
+    def pool_cap(results: Sequence[Result], limit: int) -> list[Result]:
+        found[:] = [h.artifact_id for h in results]
+        return rank_fair_cap(results, limit)
 
     def refine(task: SubTask, name: str) -> SubTask | None:
         if (
             reformulate is None
             or covered(name) >= min_covered
-            or rounds[name] >= max_rounds
+            or rounds[name] >= budget.max_rounds
         ):
             return None  # covered, no policy, or no round left to run a new query in
         query = reformulate(goals[name], dict(seen[name]))
@@ -174,6 +188,9 @@ def label_corpus(
     def evaluator(task: SubTask, results: list[Result]) -> Judgement:
         name = facet_of[task.goal]
         rounds[name] += 1
+        not_judged[name].update(found)
+        offered[name].update(h.artifact_id for h in results)
+        not_judged[name] -= offered[name]
         judged = graded_evaluator(_as_facet_goal(task, goals[name]), results)
         for aid, label in judged.graded.items():
             label = replace(label, facet=name)
@@ -195,9 +212,20 @@ def label_corpus(
         planner=planner,
         formulator=formulator,
         evaluator=evaluator,
-        budget=budget if budget is not None else Budget(),
+        budget=budget,
+        pool_cap=pool_cap,
     )
     agent(Query(text=" / ".join(goals.values())))
+    if any(not_judged.values()):
+        counts = ", ".join(
+            f"{name}: {len(ids)}" for name, ids in not_judged.items() if ids
+        )
+        warnings.warn(
+            f"Candidates retrieved but not judged ({counts}): the budget allows "
+            f"{budget.max_results_per_task} per round. Raise budget.max_results_per_task "
+            "to label them.",
+            stacklevel=2,
+        )
 
     labels: dict[str, GradedLabel] = {}
     for per_facet in seen.values():

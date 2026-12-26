@@ -18,7 +18,8 @@ proposes; deterministic gates here dispose:
 
 The result is a :class:`~raglab.agent.Judgement` whose additive ``graded`` map
 carries every label, whose ``relevant`` keeps the candidates at or above
-``relevant_level``, and whose back-edge comes from an injected ``refine`` policy
+``relevant_level`` (each with the judge's quote, if any, in its metadata, for
+:func:`raglab.make_citer`), and whose back-edge comes from an injected ``refine`` policy
 (none by default: the loop stops). As in :mod:`raglab.llm`, the default judge is
 built lazily on :mod:`oa`, so ``import raglab`` stays offline, and a judge that
 fails on a candidate leaves it ungraded rather than guessing.
@@ -32,12 +33,14 @@ import math
 import random
 import re
 from collections.abc import Callable, Mapping, Sequence
-from typing import Any
+from dataclasses import replace
+from typing import Any, NamedTuple
 
 import ir
 from ir.base import best_per_artifact
 
 from .agent import Evaluator, GradedLabel, Judgement, Result, SubTask
+from .citing import EVIDENCE_QUOTE, EVIDENCE_TEXT, evidence_claim_of
 
 __all__ = [
     "DEFAULT_LEVELS",
@@ -98,8 +101,32 @@ DFLT_MIN_QUOTE_CHARS = 8
 _log = logging.getLogger(__name__)
 
 
-def _normalize_space(text: str) -> str:
-    return re.sub(r"\s+", " ", text).strip().casefold()
+def _find_quote(quote: str, content: str) -> str:
+    """The span of ``content`` that ``quote`` copies, or ``""`` when there is none.
+
+    Case and runs of whitespace are ignored: judges re-case and re-wrap what they copy.
+
+    >>> _find_quote('a graph library', 'This is A Graph\\n  library.')
+    'A Graph\\n  library'
+    >>> _find_quote('a tree', 'This is a graph library.')
+    ''
+    """
+    folded: list[str] = []
+    origin: list[int] = []  # where in `content` each folded character comes from
+    for i, char in enumerate(content):
+        if char.isspace():
+            if folded and folded[-1] != " ":
+                folded.append(" ")
+                origin.append(i)
+        else:
+            for c in char.casefold():  # one character may fold to several
+                folded.append(c)
+                origin.append(i)
+    needle = " ".join(quote.split()).casefold()
+    start = "".join(folded).find(needle) if needle else -1
+    if start < 0:
+        return ""
+    return content[origin[start] : origin[start + len(needle) - 1] + 1]
 
 
 def apply_gates(
@@ -132,8 +159,10 @@ def apply_gates(
     rank = levels.index(proposed.level)
     if calibration_offset:
         rank = min(max(math.floor(rank + calibration_offset + 0.5), 0), len(levels) - 1)
-    quote = _normalize_space(proposed.evidence_quote)
-    quoted = len(quote) >= min_quote_chars and quote in _normalize_space(content)
+    quote = " ".join(proposed.evidence_quote.split()).casefold()
+    quoted = len(quote) >= min_quote_chars and (
+        not quote or bool(_find_quote(quote, content))
+    )
     if rank < cap and (
         not proposed.is_supported or (require_evidence_quote and not quoted)
     ):
@@ -186,6 +215,32 @@ def _bodies(
     return [d.body or None for d in disclosed]
 
 
+class _Judged(NamedTuple):
+    """A label, the quote the judge gave for it, and the span of the content it copies."""
+
+    label: GradedLabel
+    quote: str
+    found: str
+
+
+def _with_evidence(hit: Result, judged: _Judged) -> Result:
+    """``hit`` with the judge's quote in its metadata, as :mod:`raglab.citing` reads it.
+
+    What an earlier evaluation recorded is replaced, or removed when this one has no
+    quote. A quote that no evaluator recorded (it has no text beside it) is the caller's
+    claim: it stays, and the judge's is not recorded.
+    """
+    metadata = dict(hit.metadata or {})
+    if EVIDENCE_TEXT not in metadata and evidence_claim_of(hit):
+        return hit
+    if EVIDENCE_TEXT in metadata:
+        del metadata[EVIDENCE_TEXT]
+        metadata.pop(EVIDENCE_QUOTE, None)
+    if judged.quote.strip():
+        metadata |= {EVIDENCE_QUOTE: judged.quote, EVIDENCE_TEXT: judged.found}
+    return hit if metadata == hit.metadata else replace(hit, metadata=metadata)
+
+
 def make_graded_rubric_evaluator(
     *,
     levels: Sequence[str] = DEFAULT_LEVELS,
@@ -228,7 +283,11 @@ def make_graded_rubric_evaluator(
     judge call, and its label is remembered for later rounds, so a kept hit is not
     re-judged (nor lost to a later failing call). A label given on a loaded body
     holds for every snippet of the artifact; with nothing to load, it holds for the
-    judged snippet only, and another one is judged anew. ``Judgement.graded`` is
+    judged snippet only, and another one is judged anew. A hit in
+    ``Judgement.relevant`` has the judge's quote, when it gave one and the result came
+    without an ``evidence_quote`` of its own, in ``metadata["evidence_quote"]`` and
+    the span of the judged content that it copies in ``metadata["evidence_text"]``,
+    empty when the quote is not in there. ``Judgement.graded`` is
     keyed by ``artifact_id``; an id found in several sources carries its best
     label. A reply that does not parse, or a judge call that raises, leaves the
     candidate ungraded (logged); when every judge call of a round raises and no
@@ -248,13 +307,13 @@ def make_graded_rubric_evaluator(
     disclose_kwargs = dict(disclose_kwargs or {})
     state: dict[str, GradedJudge] = {}
     # the last part of a key is the snippet that was judged, None for a loaded body
-    memo: dict[tuple[str, str | None, str, str | None], GradedLabel] = {}
+    memo: dict[tuple[str, str | None, str, str | None], _Judged] = {}
 
-    def label_of(task: SubTask, hit: Result) -> GradedLabel | None:
+    def judged_before(task: SubTask, hit: Result) -> _Judged | None:
         for judged_on in (None, hit.text or ""):
-            label = memo.get((task.goal, hit.source, hit.artifact_id, judged_on))
-            if label is not None:
-                return label
+            judged = memo.get((task.goal, hit.source, hit.artifact_id, judged_on))
+            if judged is not None:
+                return judged
         return None
 
     def ask(**kwargs: Any) -> Mapping[str, Any] | str:
@@ -266,7 +325,7 @@ def make_graded_rubric_evaluator(
 
     def evaluator(task: SubTask, results: Sequence[Result]) -> Judgement:
         hits = best_per_artifact(results)
-        todo = [h for h in hits if label_of(task, h) is None]
+        todo = [h for h in hits if judged_before(task, h) is None]
         bodies = _bodies(todo, disclose_level, disclose_kwargs) if todo else []
         errors: list[Exception] = []
         for hit, body in zip(todo, bodies, strict=True):
@@ -291,7 +350,7 @@ def make_graded_rubric_evaluator(
             except (ValueError, TypeError, AttributeError) as error:
                 _log.warning("unusable judge reply on %s: %s", hit.artifact_id, error)
                 continue  # left ungraded: never guess a level
-            memo[(task.goal, hit.source, hit.artifact_id, judged_on)] = apply_gates(
+            label = apply_gates(
                 proposed,
                 content,
                 levels=levels,
@@ -300,22 +359,22 @@ def make_graded_rubric_evaluator(
                 calibration_offset=calibration_offset,
                 min_quote_chars=min_quote_chars,
             )
-        labels = {
-            (h.source, h.artifact_id): label
-            for h in hits
-            if (label := label_of(task, h)) is not None
-        }
+            quote = proposed.evidence_quote
+            memo[(task.goal, hit.source, hit.artifact_id, judged_on)] = _Judged(
+                label, quote, _find_quote(quote, content)
+            )
+        verdicts = [(h, v) for h in hits if (v := judged_before(task, h)) is not None]
         graded: dict[str, GradedLabel] = {}
-        for (_, aid), label in labels.items():
+        for hit, verdict in verdicts:
+            aid, label = hit.artifact_id, verdict.label
             if aid not in graded or levels.index(label.level) < levels.index(
                 graded[aid].level
             ):
                 graded[aid] = label
         relevant = [
-            h
-            for h in hits
-            if (label := labels.get((h.source, h.artifact_id))) is not None
-            and levels.index(label.level) <= keep
+            _with_evidence(h, v)
+            for h, v in verdicts
+            if levels.index(v.label.level) <= keep
         ]
         if errors and len(errors) == len(todo) and not relevant:
             raise errors[0]
