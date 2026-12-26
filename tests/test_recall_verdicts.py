@@ -385,3 +385,17 @@ def test_a_failing_judge_does_not_lose_what_has_a_label():
     assert [h.artifact_id for h in judged.relevant] == ["b"] and set(judged.graded) == {"b"}
     with pytest.raises(OSError):  # nothing in this round has a label
         evaluator(task, [_text("NEW answer: x")])
+    evaluator(task, [c := replace(_hit("c"), text="nothing here")])  # a label that keeps nothing
+    with pytest.raises(OSError):
+        evaluator(task, [_text("NEW answer: x"), c])
+
+
+def test_an_error_beside_a_reply_that_does_not_parse_is_no_outage():
+    def judge(*, content, **kw):
+        if "a" in content:
+            raise OSError("limit reached")
+        return "no label"
+
+    evaluator = make_graded_rubric_evaluator(judge=judge)
+    hits = [replace(_hit(aid), text=aid) for aid in ("a", "b")]
+    assert evaluator(SubTask("q", ("s",)), hits).relevant == []

@@ -232,8 +232,8 @@ def make_graded_rubric_evaluator(
     keyed by ``artifact_id``; an id found in several sources carries its best
     label. A reply that does not parse, or a judge call that raises, leaves the
     candidate ungraded (logged); when every judge call of a round raises and no
-    candidate has a label from an earlier one, the first error is re-raised rather
-    than returning an empty round. This evaluator is for labelling a pool, not for
+    candidate is kept on a label from an earlier one, the first error is re-raised
+    rather than returning an empty round. This evaluator is for labelling a pool, not for
     cheap filtering.
     """
     levels = tuple(levels)
@@ -305,8 +305,6 @@ def make_graded_rubric_evaluator(
             for h in hits
             if (label := label_of(task, h)) is not None
         }
-        if errors and len(errors) == len(todo) and not labels:
-            raise errors[0]
         graded: dict[str, GradedLabel] = {}
         for (_, aid), label in labels.items():
             if aid not in graded or levels.index(label.level) < levels.index(
@@ -319,6 +317,8 @@ def make_graded_rubric_evaluator(
             if (label := labels.get((h.source, h.artifact_id))) is not None
             and levels.index(label.level) <= keep
         ]
+        if errors and len(errors) == len(todo) and not relevant:
+            raise errors[0]
         refinement = refine(task, graded) if refine is not None else None
         return Judgement(
             relevant=relevant,
