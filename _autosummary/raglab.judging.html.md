@@ -116,7 +116,8 @@ re-judged (nor lost to a later failing call). A label given on a loaded body
 holds for every snippet of the artifact; with nothing to load, it holds for the
 judged snippet only, and another one is judged anew. `Judgement.graded` is
 keyed by `artifact_id`; an id found in several sources carries its best
-label. A reply that does not parse leaves the candidate ungraded (logged); when
-every judge call of a round raises, the first error is re-raised rather than
-returning an empty round. This evaluator is for labelling a pool, not for cheap
-filtering.
+label. A reply that does not parse, or a judge call that raises, leaves the
+candidate ungraded (logged); when every judge call of a round raises and no
+candidate is kept on a label from an earlier one, the first error is re-raised
+rather than returning an empty round. This evaluator is for labelling a pool, not for
+cheap filtering.

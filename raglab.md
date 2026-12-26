@@ -1,4 +1,4 @@
-> built 2026-12-26 00:26 UTC from bb8d0ac (main) · raglab 0.2.19. Details: build_info.json
+> built 2026-12-26 00:50 UTC from ec24e40 (main) · raglab 0.2.20. Details: build_info.json
 
 # index.html.md
 
@@ -849,10 +849,11 @@ re-judged (nor lost to a later failing call). A label given on a loaded body
 holds for every snippet of the artifact; with nothing to load, it holds for the
 judged snippet only, and another one is judged anew. `Judgement.graded` is
 keyed by `artifact_id`; an id found in several sources carries its best
-label. A reply that does not parse leaves the candidate ungraded (logged); when
-every judge call of a round raises, the first error is re-raised rather than
-returning an empty round. This evaluator is for labelling a pool, not for cheap
-filtering.
+label. A reply that does not parse, or a judge call that raises, leaves the
+candidate ungraded (logged); when every judge call of a round raises and no
+candidate is kept on a label from an earlier one, the first error is re-raised
+rather than returning an empty round. This evaluator is for labelling a pool, not for
+cheap filtering.
 
 ### raglab.make_llm_evaluator(`*`, judge=None, select_strategy='conservative', select_kwargs=None, prerank=None, prompt='A search agent is pursuing this goal:\\n\\n{goal}\\n\\nA calibrated selector reviewed the retrieved candidates and committed to the\\nresults below (it abstained if this list is empty):\\n\\n{results}\\n\\nDecide whether these results are SUFFICIENT to satisfy the goal.\\n- If they are, reply with exactly: SUFFICIENT\\n- If they are not, reply with: INSUFFICIENT\\n  then, on the next line, a single improved search query that would retrieve what\\n  is still missing. Keep it a terse search phrase — no prose, no numbering.\\n', max_result_chars=500, \*\*prompt_function_kwargs)
 
@@ -1962,10 +1963,11 @@ re-judged (nor lost to a later failing call). A label given on a loaded body
 holds for every snippet of the artifact; with nothing to load, it holds for the
 judged snippet only, and another one is judged anew. `Judgement.graded` is
 keyed by `artifact_id`; an id found in several sources carries its best
-label. A reply that does not parse leaves the candidate ungraded (logged); when
-every judge call of a round raises, the first error is re-raised rather than
-returning an empty round. This evaluator is for labelling a pool, not for cheap
-filtering.
+label. A reply that does not parse, or a judge call that raises, leaves the
+candidate ungraded (logged); when every judge call of a round raises and no
+candidate is kept on a label from an earlier one, the first error is re-raised
+rather than returning an empty round. This evaluator is for labelling a pool, not for
+cheap filtering.
 
 
 # _autosummary/raglab.llm.html.md
@@ -2578,16 +2580,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-26 00:26 UTC** from commit bb8d0ac on branch main, for **raglab 0.2.19** (from pyproject.toml).
+This documentation was built on **2026-12-26 00:50 UTC** from commit ec24e40 on branch main, for **raglab 0.2.20** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.2.20) is behind the latest release on PyPI (0.2.21): `pip install raglab` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | bb8d0ac4f95b167cfc8e73b2ce0c380c51348ed3 |
+| Commit              | ec24e4018d9b822da1e470141d11828c1c2d18fb |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -2598,9 +2602,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/raglab                                                                 |
-| Run          | 51870566400                                                                   |
+| Run          | 51873187470                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | bb8d0ac4f95b167cfc8e73b2ce0c380c51348ed3 (in the history of the built commit) |
+| Event commit | ec24e4018d9b822da1e470141d11828c1c2d18fb (in the history of the built commit) |
 
 ## Tools
 
@@ -2625,13 +2629,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.2.19, the same as the documented version.
+Latest release: 0.2.21, newer than the documented version (0.2.20).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/raglab && cd raglab
-git checkout bb8d0ac4f95b167cfc8e73b2ce0c380c51348ed3
+git checkout ec24e4018d9b822da1e470141d11828c1c2d18fb
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

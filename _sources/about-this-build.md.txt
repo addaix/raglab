@@ -5,17 +5,19 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-26 00:26 UTC** from commit <a href="https://github.com/addaix/raglab/commit/bb8d0ac4f95b167cfc8e73b2ce0c380c51348ed3"><code>bb8d0ac</code></a> on branch <code>main</code>, for **raglab 0.2.19** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-26 00:50 UTC** from commit <a href="https://github.com/addaix/raglab/commit/ec24e4018d9b822da1e470141d11828c1c2d18fb"><code>ec24e40</code></a> on branch <code>main</code>, for **raglab 0.2.20** (from <code>pyproject.toml</code>).
 
-:::{note}
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+:::{warning}
+The documentation and the package may be misaligned:
+
+- The documented version (0.2.20) is behind the latest release on PyPI (0.2.21): `pip install raglab` gives newer code than these docs describe.
 :::
 
 ## Source
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/addaix/raglab/commit/bb8d0ac4f95b167cfc8e73b2ce0c380c51348ed3"><code>bb8d0ac4f95b167cfc8e73b2ce0c380c51348ed3</code></a> |
+| Commit | <a href="https://github.com/addaix/raglab/commit/ec24e4018d9b822da1e470141d11828c1c2d18fb"><code>ec24e4018d9b822da1e470141d11828c1c2d18fb</code></a> |
 | Branch | <code>main</code> |
 | Tags at this commit | none |
 | Working tree | clean |
@@ -26,9 +28,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 | | |
 |---|---|
 | Repository | <code>addaix/raglab</code> |
-| Run | <a href="https://github.com/addaix/raglab/actions/runs/51870566400">51870566400</a> |
+| Run | <a href="https://github.com/addaix/raglab/actions/runs/51873187470">51873187470</a> |
 | Ref | <code>refs/heads/main</code> |
-| Event commit | <code>bb8d0ac4f95b167cfc8e73b2ce0c380c51348ed3</code> (in the history of the built commit) |
+| Event commit | <code>ec24e4018d9b822da1e470141d11828c1c2d18fb</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -53,13 +55,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/raglab/0.2.19/">0.2.19</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/raglab/0.2.21/">0.2.21</a>, newer than the documented version (0.2.20).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/raglab && cd raglab
-git checkout bb8d0ac4f95b167cfc8e73b2ce0c380c51348ed3
+git checkout ec24e4018d9b822da1e470141d11828c1c2d18fb
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

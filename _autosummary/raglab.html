@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=0a5b2d08"></script>
+    <script src="../_static/documentation_options.js?v=20e0ead2"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.2.19" />
+  <meta name="docsearch:version" content="0.2.20" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -1239,10 +1239,11 @@ re-judged (nor lost to a later failing call). A label given on a loaded body
 holds for every snippet of the artifact; with nothing to load, it holds for the
 judged snippet only, and another one is judged anew. <code class="docutils literal notranslate"><span class="pre">Judgement.graded</span></code> is
 keyed by <code class="docutils literal notranslate"><span class="pre">artifact_id</span></code>; an id found in several sources carries its best
-label. A reply that does not parse leaves the candidate ungraded (logged); when
-every judge call of a round raises, the first error is re-raised rather than
-returning an empty round. This evaluator is for labelling a pool, not for cheap
-filtering.</p>
+label. A reply that does not parse, or a judge call that raises, leaves the
+candidate ungraded (logged); when every judge call of a round raises and no
+candidate is kept on a label from an earlier one, the first error is re-raised
+rather than returning an empty round. This evaluator is for labelling a pool, not for
+cheap filtering.</p>
 </dd></dl>
 
 <dl class="py function">
