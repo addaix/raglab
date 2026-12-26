@@ -126,7 +126,7 @@ def label_corpus(
         budget: the loop bounds (``max_rounds`` caps the reformulations). ``None``
             (default) judges every candidate that the queries retrieve, with one judge
             call each. A budget's ``max_results_per_task`` holds back what is over it;
-            a warning says how many candidates were never judged.
+            a warning says how many candidates it kept from the judge.
         **evaluator_kwargs: forwarded to
             :func:`~raglab.judging.make_graded_rubric_evaluator` (``rubric``,
             ``calibration_offset``, ``disclose_kwargs``, ``rng``, ...).

@@ -126,8 +126,11 @@ def make_overlap_verifier(*, min_overlap: float = 0.6, min_words: int = 2) -> Ve
         if len(words) < min_words:
             return Verdict(False, reason=f"claim has fewer than {min_words} words")
         best, best_share = "", 0.0
-        text, recorded = _texts(result)  # the recorded span is one unit, wrapped or not
-        for sentence in [*_SENTENCE.split(text), recorded]:
+        text, recorded = _texts(result)
+        # for the quote that it copies, the recorded span is one unit, wrapped or not
+        whole = claim == evidence_claim_of(result)
+        spans = [recorded] if whole else _SENTENCE.split(recorded)
+        for sentence in [*_SENTENCE.split(text), *spans]:
             share = len(words & {w.casefold() for w in _WORD.findall(sentence)}) / len(
                 words
             )
@@ -184,8 +187,7 @@ def make_citer(
     ``'drop'`` removes failing results, ``'flag'`` and ``'keep'`` leave them in
     order (``'keep'`` without annotating them). By default failing results are dropped,
     except where the claim is a quote that a graded evaluator recorded: that evaluator
-    kept the result knowing whether it found the quote, so the result is flagged (as is
-    another ``evidence_quote`` put on it later, unless its ``evidence_text`` is removed).
+    kept the result knowing whether it found the quote, so the result is flagged.
     A result carries one claim, also when several sub-tasks found it. A
     result with no claim has nothing to verify: kept as is, or dropped when
     ``require_claim``. Order is preserved.
@@ -215,6 +217,8 @@ def make_citer(
                 verdict = Verdict(False, reason=f"verifier error: {exc!r}")
             metadata = result.metadata or {}
             recorded = EVIDENCE_TEXT in metadata and claim == evidence_claim_of(result)
+            if recorded and (span := _texts(result)[1]):
+                recorded = _norm(span) == _norm(claim)  # else the quote was replaced
             policy = unsupported or ("flag" if recorded else "drop")
             if not verdict.supported and policy == "drop":
                 continue

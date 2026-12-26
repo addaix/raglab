@@ -89,6 +89,19 @@ def test_the_overlap_verifier_reads_a_recorded_span_as_one_unit(copied):
     assert found["graphy"]["supported"] is True
 
 
+def test_a_claim_across_the_sentences_of_a_recorded_span_is_not_supported():
+    text = "Aspirin relieves pain. Ibuprofen causes ulcers. Paracetamol harms the liver."
+    hit = _hit("a", text, evidence_quote=text, evidence_text=text)
+    verifier = make_overlap_verifier(min_overlap=0.8)
+    assert verifier(text, hit).supported
+    assert not verifier("Aspirin causes ulcers and harms the liver", hit).supported
+
+
+def test_a_quote_put_in_the_place_of_a_recorded_one_is_dropped_when_it_fails():
+    hit = _hit("a", evidence_quote="my own claim", evidence_text="Nodes, edges")
+    assert make_citer()([hit]) == []
+
+
 def test_another_claim_on_a_judged_result_is_dropped_when_it_fails():
     judge = _judge(graphy="edges and traversals")
     citer = make_citer(claim_of=lambda result: "a claim of my own")
@@ -132,6 +145,8 @@ def test_the_gate_measures_a_quote_without_its_case():
 
     label = GradedLabel("core", True, True, True, "Straße1")  # 8 characters as "strasse1"
     assert apply_gates(label, "Die Straße1.", min_quote_chars=8).level == "core"
+    label = GradedLabel("core", True, True, True, "")
+    assert apply_gates(label, "abc", min_quote_chars=0).level == "core"
 
 
 @pytest.mark.parametrize(

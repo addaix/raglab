@@ -18,7 +18,7 @@ proposes; deterministic gates here dispose:
 
 The result is a :class:`~raglab.agent.Judgement` whose additive ``graded`` map
 carries every label, whose ``relevant`` keeps the candidates at or above
-``relevant_level`` (each with the judge's quote in its metadata, for
+``relevant_level`` (each with the judge's quote, if any, in its metadata, for
 :func:`raglab.make_citer`), and whose back-edge comes from an injected ``refine`` policy
 (none by default: the loop stops). As in :mod:`raglab.llm`, the default judge is
 built lazily on :mod:`oa`, so ``import raglab`` stays offline, and a judge that
@@ -160,7 +160,9 @@ def apply_gates(
     if calibration_offset:
         rank = min(max(math.floor(rank + calibration_offset + 0.5), 0), len(levels) - 1)
     quote = " ".join(proposed.evidence_quote.split()).casefold()
-    quoted = len(quote) >= min_quote_chars and bool(_find_quote(quote, content))
+    quoted = len(quote) >= min_quote_chars and (
+        not quote or bool(_find_quote(quote, content))
+    )
     if rank < cap and (
         not proposed.is_supported or (require_evidence_quote and not quoted)
     ):
@@ -282,7 +284,8 @@ def make_graded_rubric_evaluator(
     re-judged (nor lost to a later failing call). A label given on a loaded body
     holds for every snippet of the artifact; with nothing to load, it holds for the
     judged snippet only, and another one is judged anew. A hit in
-    ``Judgement.relevant`` has the judge's quote in ``metadata["evidence_quote"]`` and
+    ``Judgement.relevant`` has the judge's quote, when it gave one and the result came
+    without an ``evidence_quote`` of its own, in ``metadata["evidence_quote"]`` and
     the span of the judged content that it copies in ``metadata["evidence_text"]``,
     empty when the quote is not in there. ``Judgement.graded`` is
     keyed by ``artifact_id``; an id found in several sources carries its best

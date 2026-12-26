@@ -8,7 +8,7 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 
 ## [Unreleased]
 
-- The graded evaluator records its judge's quote on every result it keeps (`metadata["evidence_quote"]`), with the span of the judged content it copies (`metadata["evidence_text"]`, empty when it is not in there), so `make_citer()` has something to check after it. A result whose recorded quote is not found is flagged, not dropped, unless `unsupported="drop"` is given
+- The graded evaluator records its judge's quote, when there is one, on the results it keeps (`metadata["evidence_quote"]`), with the span of the judged content it copies (`metadata["evidence_text"]`, empty when it is not in there), so `make_citer()` has something to check after it. A result whose recorded quote is not found is flagged, not dropped, unless `unsupported="drop"` is given
 - `label_corpus` judges every candidate its queries retrieve; with a `budget`, it warns with the number of candidates that `max_results_per_task` held back
 
 ## [0.2.21] - 2026-12-26
