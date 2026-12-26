@@ -529,6 +529,7 @@ class SingleContextAgent:
                     found.extend(
                         tag_source(retriever(llq.query, **dict(llq.params)), source)
                     )
+            kept = _with_todays_text(kept, found, from_memory)
             # what memory brought and this sweep finds too is a find of this run
             from_memory -= {(h.source, h.artifact_id) for h in found}
             seen = {(h.source, h.artifact_id) for h in kept}
@@ -580,6 +581,38 @@ def _warn_left_out(sources: Sequence[str], *, limit: str, stacklevel: int) -> No
             "search them, or pass a planner that picks the sources.",
             stacklevel=stacklevel,
         )
+
+
+def _with_todays_text(
+    kept: Sequence[Result],
+    found: Sequence[Result],
+    from_memory: Collection[tuple[str | None, str]],
+) -> list[Result]:
+    """``kept``, with today's copy in the place of a remembered hit whose text changed.
+
+    The sweep's best copy takes the place itself, rather than compete for the rest of
+    the budget. A remembered text that any of the sweep's copies still has stays: an
+    artifact has several surfaces, and each query may find another one.
+
+    >>> from ir import SearchHit
+    >>> old, new = (SearchHit("a", "k", 0.5, text, {}, "s") for text in ("old", "new"))
+    >>> [h.text for h in _with_todays_text([old], [new], {("s", "a")})]
+    ['new']
+    >>> [h.text for h in _with_todays_text([old], [new, old], {("s", "a")})]
+    ['old']
+    """
+    today: dict[tuple[str | None, str], list[Result]] = {}
+    for h in found:
+        if (key := (h.source, h.artifact_id)) in from_memory:
+            today.setdefault(key, []).append(h)
+
+    def current(hit: Result) -> Result:
+        copies = today.get((hit.source, hit.artifact_id), ())
+        if not copies or any(copy.text == hit.text for copy in copies):
+            return hit
+        return best_per_artifact(copies)[0]
+
+    return [current(h) for h in kept]
 
 
 def _round_record(

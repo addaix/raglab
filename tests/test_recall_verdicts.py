@@ -204,3 +204,104 @@ def test_subagents_journal_only_what_they_swept():
     )
     agent("q")
     assert _dates(store, "q") == {"old": 1.0, "new": 100.0, "other": 100.0}
+
+
+# ----- a text that changed since it was remembered ---------------------------- #
+
+
+def _text(text, aid="a", score=0.9):
+    return SearchHit(aid, "k", score, text, {}, "s")
+
+
+def _remembering(purpose, *hits):
+    store = PurposeStore(clock=lambda: 100.0)
+    store.write(purpose, [ExtractionUnit(purpose, h.to_dict(), 1.0) for h in hits])
+    return store
+
+
+def _texts(store, purpose):
+    """``{artifact_id: text}`` of the units kept under exactly ``purpose``."""
+    records = {r["purpose"]: r["units"] for r in store.backend.values()}
+    return {u["hit"]["artifact_id"]: u["hit"]["text"] for u in records.get(purpose, [])}
+
+
+def test_today_s_text_takes_the_place_of_the_remembered_one():
+    store, log, pools = _remembering("q", _text("OLD: no answer")), [], []
+
+    def evaluator(task, pool):
+        pools.append([h.text for h in pool])
+        answered = [h for h in pool if "NEW" in h.text]
+        return Judgement(relevant=answered or list(pool), sufficient=bool(answered))
+
+    agent = make_search_agent(
+        {"s": _retriever(_text("NEW: part", score=0.5), _text("NEW: the answer"))},
+        evaluator=evaluator,
+        memory=store,
+        run_log=log.append,
+    )
+    assert [h.text for h in agent("q")] == ["NEW: the answer"]
+    assert pools == [["OLD: no answer"], ["NEW: the answer"]]
+    assert _texts(store, "q") == {"a": "NEW: the answer"}
+    assert _dates(store, "q") == {"a": 100.0} and log[-1].recalled == ()
+
+
+def test_a_remembered_text_that_the_sweep_still_finds_stays():
+    store = _remembering("q", _text("one part", score=0.4))
+    found = _retriever(_text("another part", score=0.9), _text("one part", score=0.4))
+    agent = make_search_agent({"s": found}, evaluator=_keep_all(2), memory=store)
+    assert [h.text for h in agent("q")] == ["one part"]
+
+
+def test_today_s_text_needs_no_free_place_in_the_budget():
+    from raglab import Budget
+
+    store = _remembering("q", _text("OLD", score=0.1))
+    agent = make_search_agent(
+        {"s": _retriever(_text("NEW", score=0.1), _hit("b", 0.9), _hit("c", 0.8))},
+        evaluator=_keep_all(9),
+        memory=store,
+        budget=Budget(max_results_per_task=2, max_rounds=1),
+    )
+    assert {h.text for h in agent("q")} == {"NEW", "text b"}
+
+
+def test_a_later_round_s_other_part_does_not_replace_what_this_run_kept():
+    parts = iter([[_text("first part", score=0.4)], [_text("second part")]])
+
+    def evaluator(task, pool):
+        again = SubTask(task.goal + " more", task.sources)
+        return Judgement(relevant=list(pool), sufficient=False, refinement=again)
+
+    from raglab import Budget
+
+    agent = make_search_agent(
+        {"s": lambda query, **kw: next(parts)},
+        evaluator=evaluator,
+        budget=Budget(max_rounds=2),
+    )
+    assert [h.text for h in agent("q")] == ["first part"]
+
+
+def test_a_changed_text_is_judged_again_and_an_unchanged_one_is_not():
+    judged = []
+
+    def judge(*, artifact_id, content, **kw):
+        judged.append(content)
+        level = "core" if "answer:" in content else "none"
+        flags = dict.fromkeys(("is_about", "is_supported", "is_useful"), True)
+        return {"level": level, **flags, "evidence_quote": content}
+
+    evaluator = make_graded_rubric_evaluator(judge=judge, relevant_level="none")
+    store = _remembering("q", _text("OLD: nothing here"), _hit("b"))
+    agent = make_search_agent(
+        {"s": _retriever(_text("NEW answer: here"), _hit("b"), _hit("c"))},
+        evaluator=evaluator,
+        memory=store,
+    )
+    task = SubTask("q", ("s",))
+    assert evaluator(task, [_text("OLD: nothing here")]).graded["a"].level == "none"
+    assert evaluator(task, [_text("NEW answer: here")]).graded["a"].level == "core"
+    assert evaluator(task, [_text("OLD: nothing here")]).graded["a"].level == "none"
+    assert judged == ["OLD: nothing here", "NEW answer: here"]
+    agent("q")
+    assert len(judged) == len(set(judged))
