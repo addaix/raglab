@@ -1,6 +1,7 @@
 """The recall round: a refusal is kept, and only what a sweep added is journaled."""
 
 import json
+from dataclasses import replace
 
 import pytest
 from ir import SearchHit
@@ -366,3 +367,35 @@ def test_a_copy_without_a_text_replaces_nothing(text):
     )
     assert [h.text for h in agent("q")] == ["OLD"]
     assert _texts(store, "q") == {"a": "OLD"}
+
+
+def test_a_failing_judge_does_not_lose_what_has_a_label():
+    """Two are remembered and only one changed: its judge call fails, the other is kept."""
+
+    def judge(*, content, **kw):
+        if "NEW" in content:
+            raise OSError("limit reached")
+        return _content_judge([])(content=content)
+
+    evaluator = make_graded_rubric_evaluator(judge=judge)
+    task = SubTask("q", ("s",))
+    b = replace(_hit("b"), text="answer: b")
+    evaluator(task, [_text("answer: OLD"), b])
+    judged = evaluator(task, [_text("NEW answer: x"), b])
+    assert [h.artifact_id for h in judged.relevant] == ["b"] and set(judged.graded) == {"b"}
+    with pytest.raises(OSError):  # nothing in this round has a label
+        evaluator(task, [_text("NEW answer: x")])
+    evaluator(task, [c := replace(_hit("c"), text="nothing here")])  # a label that keeps nothing
+    with pytest.raises(OSError):
+        evaluator(task, [_text("NEW answer: x"), c])
+
+
+def test_an_error_beside_a_reply_that_does_not_parse_is_no_outage():
+    def judge(*, content, **kw):
+        if "a" in content:
+            raise OSError("limit reached")
+        return "no label"
+
+    evaluator = make_graded_rubric_evaluator(judge=judge)
+    hits = [replace(_hit(aid), text=aid) for aid in ("a", "b")]
+    assert evaluator(SubTask("q", ("s",)), hits).relevant == []
