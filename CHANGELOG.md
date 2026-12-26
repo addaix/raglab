@@ -8,11 +8,13 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 
 ## [Unreleased]
 
-- The graded evaluator records its judge's quote, when there is one, on the results it keeps (`metadata["evidence_quote"]`), with the span of the judged content it copies (`metadata["evidence_text"]`, empty when it is not in there), so `make_citer()` has something to check after it. A result whose recorded quote is not found is flagged, not dropped, unless `unsupported="drop"` is given
-- `label_corpus` judges every candidate its queries retrieve; with a `budget`, it warns with the number of candidates that `max_results_per_task` held back
+- When today's text takes the place of a remembered one: it is there once, also for an artifact remembered in several parts; it gets the best remembered score when it has none; and a copy found without a text no longer renews the date of the remembered one
+- A numpy score orders the hits of a source like any other number; it counted as no score
 
 ## [0.2.22] - 2026-12-26
 
+- The graded evaluator records its judge's quote, when there is one, on the results it keeps (`metadata["evidence_quote"]`), with the span of the judged content it copies (`metadata["evidence_text"]`, empty when it is not in there), so `make_citer()` has something to check after it. A result whose recorded quote is not found is flagged, not dropped, unless `unsupported="drop"` is given
+- `label_corpus` judges every candidate its queries retrieve; with a `budget`, it warns with the number of candidates that `max_results_per_task` held back
 - The citer checks the graded evaluator's quotes; label_corpus judges all it retrieves ([#34](https://github.com/addaix/raglab/pull/34))
 
 ## [0.2.21] - 2026-12-26

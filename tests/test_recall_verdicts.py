@@ -3,6 +3,7 @@
 import json
 from dataclasses import replace
 
+import numpy as np
 import pytest
 from ir import SearchHit
 
@@ -399,3 +400,91 @@ def test_an_error_beside_a_reply_that_does_not_parse_is_no_outage():
     evaluator = make_graded_rubric_evaluator(judge=judge)
     hits = [replace(_hit(aid), text=aid) for aid in ("a", "b")]
     assert evaluator(SubTask("q", ("s",)), hits).relevant == []
+
+
+# ----- one copy of today's, with a score, and only a text renews a date ------- #
+
+
+class _Parts:
+    """A memory that recalls several parts of one artifact."""
+
+    def __init__(self, *hits):
+        self.hits = hits
+
+    def recall_hits(self, purpose):
+        return list(self.hits)
+
+    def __call__(self, record):
+        pass
+
+
+@pytest.mark.parametrize(
+    "found, texts",
+    [
+        (["new"], ["new"]),  # both parts changed
+        (["part 1"], ["part 1"]),  # one still stands, and is what the sweep found
+        (["part 1", "part 2"], ["part 1", "part 2"]),
+    ],
+)
+def test_today_s_copy_is_there_once(found, texts):
+    seen = []
+
+    def evaluator(task, pool):
+        seen.append([h.text for h in pool])
+        return Judgement(relevant=list(pool), sufficient=len(seen) > 1)
+
+    memory = _Parts(_text("part 1"), _text("part 2"))
+    sources = {"s": _retriever(*map(_text, found))}
+
+    def every_part(hits, limit):  # the default keeps one
+        return list(hits)[:limit]
+
+    make_search_agent(
+        sources, evaluator=evaluator, memory=memory, pool_cap=every_part
+    )("q")
+    assert seen == [["part 1", "part 2"], texts]
+
+
+@pytest.mark.parametrize(
+    "score, expected",
+    [(None, 0.7), (float("nan"), 0.7), (0.0, 0.0), (-1.0, -1.0), (np.float32(0.5), 0.5)],
+)
+def test_a_copy_without_a_score_gets_the_remembered_one(score, expected):
+    store = _remembering("q", _text("old", score=0.7))
+    sources = {"s": _retriever(_text("new", score=score))}
+    agent = make_search_agent(sources, evaluator=_keep_all(2), memory=store)
+    (hit,) = agent("q")
+    assert (hit.text, hit.score) == ("new", expected)
+
+
+def test_a_copy_without_a_score_gets_the_best_of_the_remembered_parts():
+    memory = _Parts(
+        _text("part 1", score=0.2),
+        _text("part 2", score=0.9),
+        _text("part 3", score=0.5),
+        _text("other", "b", score=0.95),
+    )
+    sources = {"s": _retriever(_text("new", score=None))}
+    other, hit = make_search_agent(
+        sources,
+        evaluator=_keep_all(5),
+        memory=memory,
+        pool_cap=lambda hits, limit: list(hits)[:limit],
+    )("q")
+    assert (hit.text, hit.score) == ("new", 0.9)
+
+
+@pytest.mark.parametrize("nothing", [None, ""])
+def test_a_copy_without_a_text_renews_no_date(nothing):
+    store = _store("q", "a", at=1.0, now=100.0)
+    found = replace(_hit("a"), text=nothing)
+    make_search_agent({"s": _retriever(found)}, evaluator=_keep_all(2), memory=store)("q")
+    assert _dates(store, "q") == {"a": 1.0}
+
+
+def test_without_a_text_on_either_side_a_find_renews_the_date():
+    store = PurposeStore(clock=lambda: 100.0)
+    bare = replace(_hit("a"), text=None)
+    store.write("q", [ExtractionUnit("q", bare.to_dict(), 1.0)])
+    make_search_agent({"s": _retriever(bare)}, evaluator=_keep_all(2), memory=store)("q")
+    assert _dates(store, "q") == {"a": 100.0}
