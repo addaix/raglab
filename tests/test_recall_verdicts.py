@@ -399,3 +399,67 @@ def test_an_error_beside_a_reply_that_does_not_parse_is_no_outage():
     evaluator = make_graded_rubric_evaluator(judge=judge)
     hits = [replace(_hit(aid), text=aid) for aid in ("a", "b")]
     assert evaluator(SubTask("q", ("s",)), hits).relevant == []
+
+
+# ----- one copy of today's, with a score, and only a text renews a date ------- #
+
+
+class _Parts:
+    """A memory that recalls several parts of one artifact."""
+
+    def __init__(self, *hits):
+        self.hits = hits
+
+    def recall_hits(self, purpose):
+        return list(self.hits)
+
+    def __call__(self, record):
+        pass
+
+
+@pytest.mark.parametrize(
+    "found, texts",
+    [
+        (["new"], ["new"]),  # both parts changed
+        (["part 1"], ["part 1"]),  # one still stands, and is what the sweep found
+        (["part 1", "part 2"], ["part 1", "part 2"]),
+    ],
+)
+def test_today_s_copy_is_there_once(found, texts):
+    seen = []
+
+    def evaluator(task, pool):
+        seen.append([h.text for h in pool])
+        return Judgement(relevant=list(pool), sufficient=len(seen) > 1)
+
+    memory = _Parts(_text("part 1"), _text("part 2"))
+    sources = {"s": _retriever(*map(_text, found))}
+    every_part = lambda hits, limit: list(hits)[:limit]  # the default keeps one
+    make_search_agent(
+        sources, evaluator=evaluator, memory=memory, pool_cap=every_part
+    )("q")
+    assert seen == [["part 1", "part 2"], texts]
+
+
+def test_a_copy_without_a_score_gets_the_remembered_one():
+    store = _remembering("q", _text("old", score=0.7))
+    sources = {"s": _retriever(_text("new", score=None))}
+    agent = make_search_agent(sources, evaluator=_keep_all(2), memory=store)
+    (hit,) = agent("q")
+    assert (hit.text, hit.score) == ("new", 0.7)
+
+
+@pytest.mark.parametrize("nothing", [None, ""])
+def test_a_copy_without_a_text_renews_no_date(nothing):
+    store = _store("q", "a", at=1.0, now=100.0)
+    found = replace(_hit("a"), text=nothing)
+    make_search_agent({"s": _retriever(found)}, evaluator=_keep_all(2), memory=store)("q")
+    assert _dates(store, "q") == {"a": 1.0}
+
+
+def test_without_a_text_on_either_side_a_find_renews_the_date():
+    store = PurposeStore(clock=lambda: 100.0)
+    bare = replace(_hit("a"), text=None)
+    store.write("q", [ExtractionUnit("q", bare.to_dict(), 1.0)])
+    make_search_agent({"s": _retriever(bare)}, evaluator=_keep_all(2), memory=store)("q")
+    assert _dates(store, "q") == {"a": 100.0}

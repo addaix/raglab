@@ -530,8 +530,14 @@ class SingleContextAgent:
                         tag_source(retriever(llq.query, **dict(llq.params)), source)
                     )
             kept = _with_todays_text(kept, found, from_memory)
-            # what memory brought and this sweep finds too is a find of this run
-            from_memory -= {(h.source, h.artifact_id) for h in found}
+            # what memory brought and this sweep finds too is a find of this run; a copy
+            # without a text does not show that a remembered text still stands
+            with_text = {(h.source, h.artifact_id) for h in kept if h.text}
+            from_memory -= {
+                (h.source, h.artifact_id)
+                for h in found
+                if h.text or (h.source, h.artifact_id) not in with_text
+            }
             seen = {(h.source, h.artifact_id) for h in kept}
             fresh = [h for h in found if (h.source, h.artifact_id) not in seen]
             pool = kept + self.pool_cap(fresh, max(0, limit - len(kept)))
@@ -593,7 +599,8 @@ def _with_todays_text(
     The sweep's best copy takes the place itself, rather than compete for the rest of
     the budget. A remembered text that any of the sweep's copies still has stays: an
     artifact has several surfaces, and each query may find another one. A copy without
-    a text replaces nothing.
+    a text replaces nothing; one without a score gets the score of the hit it replaces.
+    Today's copy is there once, also when several remembered hits make place for it.
 
     >>> from ir import SearchHit
     >>> old, new = (SearchHit("a", "k", 0.5, text, {}, "s") for text in ("old", "new"))
@@ -607,13 +614,21 @@ def _with_todays_text(
         if h.text and (key := (h.source, h.artifact_id)) in from_memory:
             today.setdefault(key, []).append(h)
 
-    def current(hit: Result) -> Result:
-        copies = today.get((hit.source, hit.artifact_id), ())
+    out: list[Result] = []
+    there = {(h.source, h.artifact_id, h.text) for h in kept}
+    for hit in kept:
+        key = (hit.source, hit.artifact_id)
+        copies = today.get(key, ())
         if not copies or any(copy.text == hit.text for copy in copies):
-            return hit
-        return max(copies, key=_rank_key)
-
-    return [current(h) for h in kept]
+            out.append(hit)
+            continue
+        copy = max(copies, key=_rank_key)
+        if (*key, copy.text) not in there:
+            there.add((*key, copy.text))
+            out.append(
+                copy if copy.score is not None else replace(copy, score=hit.score)
+            )
+    return out
 
 
 def _round_record(
