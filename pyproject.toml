@@ -33,8 +33,8 @@ authors = [
     { name = "thorwhalen" },
 ]
 # raglab orchestrates retrieval via `ir` (the retrieval substrate). LLM
-# strategies are lazy: the evaluators use `oa` (the `llm` extra below), the
-# formulator uses `aix` through ir. So `import raglab` stays offline by default.
+# strategies are lazy: the evaluators use `oa`, the formulator uses `aix` through
+# ir (the `llm` extra below has both). So `import raglab` stays offline by default.
 dependencies = [
     "ir>=0.1.16",
 ]
@@ -49,6 +49,7 @@ Changelog = "https://github.com/addaix/raglab/blob/main/CHANGELOG.md"
 [project.optional-dependencies]
 llm = [
     "oa",
+    "ir[llm]",
 ]
 dev = [
     "pytest>=7.0",
