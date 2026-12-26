@@ -32,6 +32,7 @@ Dependency direction is one-way: `raglab` imports `ir`; `ir` never imports
 from __future__ import annotations
 
 import math
+import numbers
 import warnings
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
@@ -293,7 +294,7 @@ class PoolCap(Protocol):
 def _rank_key(hit: Result) -> float:
     """A hit's raw score for ordering *within its source*; a missing or NaN score is last."""
     score = hit.score
-    if isinstance(score, (int, float)) and not math.isnan(score):
+    if isinstance(score, numbers.Real) and not math.isnan(score):
         return float(score)
     return -math.inf
 

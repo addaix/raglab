@@ -3,6 +3,7 @@
 import json
 from dataclasses import replace
 
+import numpy as np
 import pytest
 from ir import SearchHit
 
@@ -446,7 +447,7 @@ def test_today_s_copy_is_there_once(found, texts):
 
 @pytest.mark.parametrize(
     "score, expected",
-    [(None, 0.7), (float("nan"), 0.7), (0.0, 0.0), (-1.0, -1.0), (0.5, 0.5)],
+    [(None, 0.7), (float("nan"), 0.7), (0.0, 0.0), (-1.0, -1.0), (np.float32(0.5), 0.5)],
 )
 def test_a_copy_without_a_score_gets_the_remembered_one(score, expected):
     store = _remembering("q", _text("old", score=0.7))
@@ -457,11 +458,16 @@ def test_a_copy_without_a_score_gets_the_remembered_one(score, expected):
 
 
 def test_a_copy_without_a_score_gets_the_best_of_the_remembered_parts():
-    memory = _Parts(_text("part 1", score=0.2), _text("part 2", score=0.9))
+    memory = _Parts(
+        _text("part 1", score=0.2),
+        _text("part 2", score=0.9),
+        _text("part 3", score=0.5),
+        _text("other", "b", score=0.95),
+    )
     sources = {"s": _retriever(_text("new", score=None))}
-    (hit,) = make_search_agent(
+    other, hit = make_search_agent(
         sources,
-        evaluator=_keep_all(3),
+        evaluator=_keep_all(5),
         memory=memory,
         pool_cap=lambda hits, limit: list(hits)[:limit],
     )("q")

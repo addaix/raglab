@@ -9,6 +9,7 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 ## [Unreleased]
 
 - When today's text takes the place of a remembered one: it is there once, also for an artifact remembered in several parts; it gets the best remembered score when it has none; and a copy found without a text no longer renews the date of the remembered one
+- A numpy score orders the hits of a source like any other number; it counted as no score
 
 ## [0.2.22] - 2026-12-26
 
