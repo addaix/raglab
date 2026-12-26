@@ -5,19 +5,17 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-26 00:50 UTC** from commit <a href="https://github.com/addaix/raglab/commit/ec24e4018d9b822da1e470141d11828c1c2d18fb"><code>ec24e40</code></a> on branch <code>main</code>, for **raglab 0.2.20** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-26 03:26 UTC** from commit <a href="https://github.com/addaix/raglab/commit/f8e03fd3ba7bb33afaa7d01a4611a29fb20bc439"><code>f8e03fd</code></a> on branch <code>main</code>, for **raglab 0.2.21** (from <code>pyproject.toml</code>).
 
-:::{warning}
-The documentation and the package may be misaligned:
-
-- The documented version (0.2.20) is behind the latest release on PyPI (0.2.21): `pip install raglab` gives newer code than these docs describe.
+:::{note}
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 :::
 
 ## Source
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/addaix/raglab/commit/ec24e4018d9b822da1e470141d11828c1c2d18fb"><code>ec24e4018d9b822da1e470141d11828c1c2d18fb</code></a> |
+| Commit | <a href="https://github.com/addaix/raglab/commit/f8e03fd3ba7bb33afaa7d01a4611a29fb20bc439"><code>f8e03fd3ba7bb33afaa7d01a4611a29fb20bc439</code></a> |
 | Branch | <code>main</code> |
 | Tags at this commit | none |
 | Working tree | clean |
@@ -28,9 +26,9 @@ The documentation and the package may be misaligned:
 | | |
 |---|---|
 | Repository | <code>addaix/raglab</code> |
-| Run | <a href="https://github.com/addaix/raglab/actions/runs/51873187470">51873187470</a> |
+| Run | <a href="https://github.com/addaix/raglab/actions/runs/51890086176">51890086176</a> |
 | Ref | <code>refs/heads/main</code> |
-| Event commit | <code>ec24e4018d9b822da1e470141d11828c1c2d18fb</code> (in the history of the built commit) |
+| Event commit | <code>f8e03fd3ba7bb33afaa7d01a4611a29fb20bc439</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -55,13 +53,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/raglab/0.2.21/">0.2.21</a>, newer than the documented version (0.2.20).
+Latest release: <a href="https://pypi.org/project/raglab/0.2.21/">0.2.21</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/raglab && cd raglab
-git checkout ec24e4018d9b822da1e470141d11828c1c2d18fb
+git checkout f8e03fd3ba7bb33afaa7d01a4611a29fb20bc439
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

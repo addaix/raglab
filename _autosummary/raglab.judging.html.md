@@ -20,7 +20,8 @@ proposes; deterministic gates here dispose:
 
 The result is a [`Judgement`](raglab.agent.html.md#raglab.agent.Judgement) whose additive `graded` map
 carries every label, whose `relevant` keeps the candidates at or above
-`relevant_level`, and whose back-edge comes from an injected `refine` policy
+`relevant_level` (each with the judge’s quote, if any, in its metadata, for
+[`raglab.make_citer()`](raglab.html.md#raglab.make_citer)), and whose back-edge comes from an injected `refine` policy
 (none by default: the loop stops). As in [`raglab.llm`](raglab.llm.html.md#module-raglab.llm), the default judge is
 built lazily on `oa`, so `import raglab` stays offline, and a judge that
 fails on a candidate leaves it ungraded rather than guessing.
@@ -114,7 +115,11 @@ A candidate is judged the first time it appears in a pool for a goal, with one
 judge call, and its label is remembered for later rounds, so a kept hit is not
 re-judged (nor lost to a later failing call). A label given on a loaded body
 holds for every snippet of the artifact; with nothing to load, it holds for the
-judged snippet only, and another one is judged anew. `Judgement.graded` is
+judged snippet only, and another one is judged anew. A hit in
+`Judgement.relevant` has the judge’s quote, when it gave one and the result came
+without an `evidence_quote` of its own, in `metadata["evidence_quote"]` and
+the span of the judged content that it copies in `metadata["evidence_text"]`,
+empty when the quote is not in there. `Judgement.graded` is
 keyed by `artifact_id`; an id found in several sources carries its best
 label. A reply that does not parse, or a judge call that raises, leaves the
 candidate ungraded (logged); when every judge call of a round raises and no

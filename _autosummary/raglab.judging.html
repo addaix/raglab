@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=20e0ead2"></script>
+    <script src="../_static/documentation_options.js?v=84986ecb"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.2.20" />
+  <meta name="docsearch:version" content="0.2.21" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -417,7 +417,8 @@ position bias.</p></li>
 </ul>
 <p>The result is a <a class="reference internal" href="raglab.agent.html#raglab.agent.Judgement" title="raglab.agent.Judgement"><code class="xref py py-class docutils literal notranslate"><span class="pre">Judgement</span></code></a> whose additive <code class="docutils literal notranslate"><span class="pre">graded</span></code> map
 carries every label, whose <code class="docutils literal notranslate"><span class="pre">relevant</span></code> keeps the candidates at or above
-<code class="docutils literal notranslate"><span class="pre">relevant_level</span></code>, and whose back-edge comes from an injected <code class="docutils literal notranslate"><span class="pre">refine</span></code> policy
+<code class="docutils literal notranslate"><span class="pre">relevant_level</span></code> (each with the judge’s quote, if any, in its metadata, for
+<a class="reference internal" href="raglab.html#raglab.make_citer" title="raglab.make_citer"><code class="xref py py-func docutils literal notranslate"><span class="pre">raglab.make_citer()</span></code></a>), and whose back-edge comes from an injected <code class="docutils literal notranslate"><span class="pre">refine</span></code> policy
 (none by default: the loop stops). As in <a class="reference internal" href="raglab.llm.html#module-raglab.llm" title="raglab.llm"><code class="xref py py-mod docutils literal notranslate"><span class="pre">raglab.llm</span></code></a>, the default judge is
 built lazily on <code class="xref py py-mod docutils literal notranslate"><span class="pre">oa</span></code>, so <code class="docutils literal notranslate"><span class="pre">import</span> <span class="pre">raglab</span></code> stays offline, and a judge that
 fails on a candidate leaves it ungraded rather than guessing.</p>
@@ -541,7 +542,11 @@ prompts).</p>
 judge call, and its label is remembered for later rounds, so a kept hit is not
 re-judged (nor lost to a later failing call). A label given on a loaded body
 holds for every snippet of the artifact; with nothing to load, it holds for the
-judged snippet only, and another one is judged anew. <code class="docutils literal notranslate"><span class="pre">Judgement.graded</span></code> is
+judged snippet only, and another one is judged anew. A hit in
+<code class="docutils literal notranslate"><span class="pre">Judgement.relevant</span></code> has the judge’s quote, when it gave one and the result came
+without an <code class="docutils literal notranslate"><span class="pre">evidence_quote</span></code> of its own, in <code class="docutils literal notranslate"><span class="pre">metadata[&quot;evidence_quote&quot;]</span></code> and
+the span of the judged content that it copies in <code class="docutils literal notranslate"><span class="pre">metadata[&quot;evidence_text&quot;]</span></code>,
+empty when the quote is not in there. <code class="docutils literal notranslate"><span class="pre">Judgement.graded</span></code> is
 keyed by <code class="docutils literal notranslate"><span class="pre">artifact_id</span></code>; an id found in several sources carries its best
 label. A reply that does not parse, or a judge call that raises, leaves the
 candidate ungraded (logged); when every judge call of a round raises and no

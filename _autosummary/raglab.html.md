@@ -51,7 +51,7 @@ Inject an LLM `formulator` (query rewrite/HyDE) and `evaluator` (sufficiency
 | [`evidence_claim_of`](#raglab.evidence_claim_of)(result)                         | Default claim: the result's `metadata['evidence_quote']`, if it has one.                                                         |
 | [`make_citer`](#raglab.make_citer)([verifier, claim_of, ...])             | Build a [`Citer`](raglab.agent.html.md#raglab.agent.Citer) that verifies each result's claim.             |
 | [`make_overlap_verifier`](#raglab.make_overlap_verifier)(\*[, min_overlap, ...])     | A verifier: supported iff a sentence holds `min_overlap` of the claim's words.                                                   |
-| [`quote_verifier`](#raglab.quote_verifier)(claim, result, \*[, min_chars])    | Supported iff *claim* occurs verbatim in the result's text (normalised).                                                         |
+| [`quote_verifier`](#raglab.quote_verifier)(claim, result, \*[, min_chars])    | Supported iff *claim* occurs verbatim (normalised) in the result's text or evidence.                                             |
 | [`make_llm_formulator`](#raglab.make_llm_formulator)(\*[, formulate, params])      | An LLM-backed raglab [`Formulator`](raglab.agent.html.md#raglab.agent.Formulator).                        |
 | [`make_llm_evaluator`](#raglab.make_llm_evaluator)(\*[, judge, ...])              | An LLM-backed raglab [`Evaluator`](raglab.agent.html.md#raglab.agent.Evaluator) (turns on the back-edge). |
 | [`apply_gates`](#raglab.apply_gates)(proposed, content, \*[, levels, ...]) | The level a judge's proposal is allowed, after calibration and the gates.                                                        |
@@ -545,15 +545,30 @@ the agent accepts either, or any `Mapping[name, Retriever]`.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[`SearchHit`]]]
 
-### raglab.make_citer(verifier=<function quote_verifier>, \*, claim_of=<function evidence_claim_of>, unsupported='drop', require_claim=False)
+### raglab.make_citer(verifier=<function quote_verifier>, \*, claim_of=<function evidence_claim_of>, unsupported=None, require_claim=False)
 
 Build a [`Citer`](raglab.agent.html.md#raglab.agent.Citer) that verifies each result’s claim.
 
 Each result carries the verdict in `metadata['citation']`
 (`{'supported', 'claim', 'evidence_quote', 'reason'}`). `unsupported`:
 `'drop'` removes failing results, `'flag'` and `'keep'` leave them in
-order (`'keep'` without annotating them). A result with no claim has nothing
-to verify: kept as is, or dropped when `require_claim`. Order is preserved.
+order (`'keep'` without annotating them). By default failing results are dropped,
+except where the claim is a quote that a graded evaluator recorded: that evaluator
+kept the result knowing whether it found the quote, so the result is flagged (a
+quote put in the place of one that was not found is flagged too).
+A result carries one claim, also when several sub-tasks found it. A
+result with no claim has nothing to verify: kept as is, or dropped when
+`require_claim`. Order is preserved.
+
+```pycon
+>>> from ir import SearchHit
+>>> recorded = {"evidence_quote": "cats bark", "evidence_text": ""}
+>>> hit = SearchHit("a", "k", 1.0, "Cats purr.", recorded)
+>>> [r.metadata["citation"]["supported"] for r in make_citer()([hit])]
+[False]
+>>> make_citer(unsupported="drop")([hit])
+[]
+```
 
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`Sequence`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[`SearchHit`]], [`Sequence`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[`SearchHit`]]
@@ -599,7 +614,11 @@ A candidate is judged the first time it appears in a pool for a goal, with one
 judge call, and its label is remembered for later rounds, so a kept hit is not
 re-judged (nor lost to a later failing call). A label given on a loaded body
 holds for every snippet of the artifact; with nothing to load, it holds for the
-judged snippet only, and another one is judged anew. `Judgement.graded` is
+judged snippet only, and another one is judged anew. A hit in
+`Judgement.relevant` has the judge’s quote, when it gave one and the result came
+without an `evidence_quote` of its own, in `metadata["evidence_quote"]` and
+the span of the judged content that it copies in `metadata["evidence_text"]`,
+empty when the quote is not in there. `Judgement.graded` is
 keyed by `artifact_id`; an id found in several sources carries its best
 label. A reply that does not parse, or a judge call that raises, leaves the
 candidate ungraded (logged); when every judge call of a round raises and no
@@ -741,7 +760,7 @@ Pass-through critic: keep everything, declare sufficient, never re-query.
 
 ### raglab.quote_verifier(claim, result, `*`, min_chars=3)
 
-Supported iff *claim* occurs verbatim in the result’s text (normalised).
+Supported iff *claim* occurs verbatim (normalised) in the result’s text or evidence.
 
 * **Return type:**
   [`Verdict`](raglab.citing.html.md#raglab.citing.Verdict)

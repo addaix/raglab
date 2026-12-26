@@ -5,13 +5,15 @@ Citer / Verifier as pure code: confirm that each result supports its use.
 A [`Citer`](raglab.agent.html.md#raglab.agent.Citer) receives the final ranked results and returns them.
 Verification needs a *claim* (what the result is being used for); the agent has no
 generated text, so the claim comes from an injected `claim_of` (by default the
-`evidence_quote` a graded evaluator recorded, see [`raglab.judging`](raglab.judging.html.md#module-raglab.judging)). The
+`evidence_quote` a graded evaluator recorded, see [`raglab.judging`](raglab.judging.html.md#module-raglab.judging)). That quote
+comes from the content the judge read, of which the result’s text may be a snippet: the
+evaluator records the span it copies too (`evidence_text`), and both are read here. The
 judgement itself is an injected [`Verifier`](#raglab.citing.Verifier) `(claim, result) -> Verdict`.
 
 Two deterministic verifiers ship, needing no model and no dependency:
 
 - [`quote_verifier()`](#raglab.citing.quote_verifier): the claim is a quote; supported iff it occurs verbatim
-  (whitespace and case insensitive) in the result’s text;
+  (whitespace and case insensitive) in the result’s text, or in its `evidence_text`;
 - [`make_overlap_verifier()`](#raglab.citing.make_overlap_verifier): supported iff enough of the claim’s words occur in
   one sentence of the text (a lexical check, strictly weaker than an NLI model,
   which can be injected at the same seam).
@@ -44,7 +46,7 @@ supported iff at least one of the results the generator was given supports it.
 
 ### Functions
 
-| [`quote_verifier`](#raglab.citing.quote_verifier)(claim, result, \*[, min_chars])   | Supported iff *claim* occurs verbatim in the result's text (normalised).                                             |
+| [`quote_verifier`](#raglab.citing.quote_verifier)(claim, result, \*[, min_chars])   | Supported iff *claim* occurs verbatim (normalised) in the result's text or evidence.                                 |
 |---------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------|
 | [`make_overlap_verifier`](#raglab.citing.make_overlap_verifier)(\*[, min_overlap, ...])    | A verifier: supported iff a sentence holds `min_overlap` of the claim's words.                                       |
 | [`evidence_claim_of`](#raglab.citing.evidence_claim_of)(result)                        | Default claim: the result's `metadata['evidence_quote']`, if it has one.                                             |
@@ -131,15 +133,30 @@ Default claim: the result’s `metadata['evidence_quote']`, if it has one.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### raglab.citing.make_citer(verifier=<function quote_verifier>, \*, claim_of=<function evidence_claim_of>, unsupported='drop', require_claim=False)
+### raglab.citing.make_citer(verifier=<function quote_verifier>, \*, claim_of=<function evidence_claim_of>, unsupported=None, require_claim=False)
 
 Build a [`Citer`](raglab.agent.html.md#raglab.agent.Citer) that verifies each result’s claim.
 
 Each result carries the verdict in `metadata['citation']`
 (`{'supported', 'claim', 'evidence_quote', 'reason'}`). `unsupported`:
 `'drop'` removes failing results, `'flag'` and `'keep'` leave them in
-order (`'keep'` without annotating them). A result with no claim has nothing
-to verify: kept as is, or dropped when `require_claim`. Order is preserved.
+order (`'keep'` without annotating them). By default failing results are dropped,
+except where the claim is a quote that a graded evaluator recorded: that evaluator
+kept the result knowing whether it found the quote, so the result is flagged (a
+quote put in the place of one that was not found is flagged too).
+A result carries one claim, also when several sub-tasks found it. A
+result with no claim has nothing to verify: kept as is, or dropped when
+`require_claim`. Order is preserved.
+
+```pycon
+>>> from ir import SearchHit
+>>> recorded = {"evidence_quote": "cats bark", "evidence_text": ""}
+>>> hit = SearchHit("a", "k", 1.0, "Cats purr.", recorded)
+>>> [r.metadata["citation"]["supported"] for r in make_citer()([hit])]
+[False]
+>>> make_citer(unsupported="drop")([hit])
+[]
+```
 
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`Sequence`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[`SearchHit`]], [`Sequence`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[`SearchHit`]]
@@ -156,7 +173,7 @@ case-insensitively; a claim with fewer than `min_words` words is refused.
 
 ### raglab.citing.quote_verifier(claim, result, `*`, min_chars=3)
 
-Supported iff *claim* occurs verbatim in the result’s text (normalised).
+Supported iff *claim* occurs verbatim (normalised) in the result’s text or evidence.
 
 * **Return type:**
   [`Verdict`](#raglab.citing.Verdict)

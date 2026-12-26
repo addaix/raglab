@@ -1,17 +1,15 @@
 # About this build
 
-This documentation was built on **2026-12-26 00:50 UTC** from commit ec24e40 on branch main, for **raglab 0.2.20** (from pyproject.toml).
+This documentation was built on **2026-12-26 03:26 UTC** from commit f8e03fd on branch main, for **raglab 0.2.21** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.2.20) is behind the latest release on PyPI (0.2.21): `pip install raglab` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | ec24e4018d9b822da1e470141d11828c1c2d18fb |
+| Commit              | f8e03fd3ba7bb33afaa7d01a4611a29fb20bc439 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -22,9 +20,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/raglab                                                                 |
-| Run          | 51873187470                                                                   |
+| Run          | 51890086176                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | ec24e4018d9b822da1e470141d11828c1c2d18fb (in the history of the built commit) |
+| Event commit | f8e03fd3ba7bb33afaa7d01a4611a29fb20bc439 (in the history of the built commit) |
 
 ## Tools
 
@@ -49,13 +47,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.2.21, newer than the documented version (0.2.20).
+Latest release: 0.2.21, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/raglab && cd raglab
-git checkout ec24e4018d9b822da1e470141d11828c1c2d18fb
+git checkout f8e03fd3ba7bb33afaa7d01a4611a29fb20bc439
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

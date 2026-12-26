@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=20e0ead2"></script>
+    <script src="../_static/documentation_options.js?v=84986ecb"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.2.20" />
+  <meta name="docsearch:version" content="0.2.21" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -468,7 +468,10 @@ double, a federated source); <code class="docutils literal notranslate"><span cl
 <li><p><strong>reformulate</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Callable</span></code></a>[[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Mapping</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference internal" href="raglab.agent.html#raglab.agent.GradedLabel" title="raglab.agent.GradedLabel"><code class="xref py py-class docutils literal notranslate"><span class="pre">GradedLabel</span></code></a>]], str | None] | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span>) – gap-driven reformulation; when a facet has fewer than
 <code class="docutils literal notranslate"><span class="pre">min_covered</span></code> labels at <code class="docutils literal notranslate"><span class="pre">coverage_level</span></code> it gets a new query, which
 becomes the facet’s next sub-task. <code class="docutils literal notranslate"><span class="pre">None</span></code> (default): one round each.</p></li>
-<li><p><strong>budget</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="raglab.agent.html#raglab.agent.Budget" title="raglab.agent.Budget"><code class="xref py py-class docutils literal notranslate"><span class="pre">Budget</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span>) – the loop bounds (<code class="docutils literal notranslate"><span class="pre">max_rounds</span></code> caps the reformulations).</p></li>
+<li><p><strong>budget</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="raglab.agent.html#raglab.agent.Budget" title="raglab.agent.Budget"><code class="xref py py-class docutils literal notranslate"><span class="pre">Budget</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span>) – the loop bounds (<code class="docutils literal notranslate"><span class="pre">max_rounds</span></code> caps the reformulations). <code class="docutils literal notranslate"><span class="pre">None</span></code>
+(default) judges every candidate that the queries retrieve, with one judge
+call each. A budget’s <code class="docutils literal notranslate"><span class="pre">max_results_per_task</span></code> holds back what is over it;
+a warning says how many candidates it kept from the judge.</p></li>
 <li><p><strong>**evaluator_kwargs</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a></span>) – forwarded to
 <a class="reference internal" href="raglab.judging.html#raglab.judging.make_graded_rubric_evaluator" title="raglab.judging.make_graded_rubric_evaluator"><code class="xref py py-func docutils literal notranslate"><span class="pre">make_graded_rubric_evaluator()</span></code></a> (<code class="docutils literal notranslate"><span class="pre">rubric</span></code>,
 <code class="docutils literal notranslate"><span class="pre">calibration_offset</span></code>, <code class="docutils literal notranslate"><span class="pre">disclose_kwargs</span></code>, <code class="docutils literal notranslate"><span class="pre">rng</span></code>, …).</p></li>

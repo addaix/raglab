@@ -66,7 +66,10 @@ Label `corpus` for each of `facets` with a graded judge; see the module.
   * **reformulate** ([`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`GradedLabel`](raglab.agent.html.md#raglab.agent.GradedLabel)]], str | None] | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – gap-driven reformulation; when a facet has fewer than
     `min_covered` labels at `coverage_level` it gets a new query, which
     becomes the facet’s next sub-task. `None` (default): one round each.
-  * **budget** ([`Budget`](raglab.agent.html.md#raglab.agent.Budget) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – the loop bounds (`max_rounds` caps the reformulations).
+  * **budget** ([`Budget`](raglab.agent.html.md#raglab.agent.Budget) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – the loop bounds (`max_rounds` caps the reformulations). `None`
+    (default) judges every candidate that the queries retrieve, with one judge
+    call each. A budget’s `max_results_per_task` holds back what is over it;
+    a warning says how many candidates it kept from the judge.
   * **\*\*evaluator_kwargs** ([`Any`](https://docs.python.org/3/library/typing.html#typing.Any)) – forwarded to
     [`make_graded_rubric_evaluator()`](raglab.judging.html.md#raglab.judging.make_graded_rubric_evaluator) (`rubric`,
     `calibration_offset`, `disclose_kwargs`, `rng`, …).

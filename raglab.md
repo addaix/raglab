@@ -1,4 +1,4 @@
-> built 2026-12-26 00:50 UTC from ec24e40 (main) · raglab 0.2.20. Details: build_info.json
+> built 2026-12-26 03:26 UTC from f8e03fd (main) · raglab 0.2.21. Details: build_info.json
 
 # index.html.md
 
@@ -79,14 +79,14 @@ results[0].artifact_id  # -> "deploy"
 
 The **loop is fixed**; every *decision* in it is an injected **role** (a plain callable satisfying a `Protocol`). v1 ships every role with a sensible default, so the simple path — `make_search_agent(sources)("query")` — just works. You turn capabilities on by swapping in richer roles.
 
-| Role           | Decides                                   | Default (no-LLM)                                 | Inject an LLM version to…                                                                                                                                                                                              |
-|----------------|-------------------------------------------|--------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **Planner**    | decompose query → sub-tasks, pick sources | `single_subtask_planner` (one task, all sources) | split a query into parallel sub-goals                                                                                                                                                                                  |
-| **Formulator** | sub-task → concrete search queries        | `identity_formulator` (verbatim)                 | rewrite / expand / HyDE (`make_llm_formulator`)                                                                                                                                                                        |
-| **Retriever**  | run one query against one source          | *injected at the leaf* (`ir.as_retriever`)       | add web / SQL / graph backends                                                                                                                                                                                         |
-| **Evaluator**  | relevance + sufficiency + **back-edge**   | `passthrough_evaluator` (keep all, stop)         | judge sufficiency & re-query (`make_llm_evaluator`)                                                                                                                                                                    |
-| **Reranker**   | final cross-source ordering (fan-in)      | `rrf_reranker` (rank fusion)                     | weight sources, change fusion                                                                                                                                                                                          |
-| **Citer**      | confirm each result supports its use      | `identity_citer` (no-op)                         | `make_citer(verifier, *, claim_of, unsupported)`: pure-code check that each result’s evidence quote is in its text (`quote_verifier`, `make_overlap_verifier`); an NLI or LLM verifier plugs in at the `Verifier` seam |
+| Role           | Decides                                   | Default (no-LLM)                                 | Inject an LLM version to…                                                                                                                                                                                                                                |
+|----------------|-------------------------------------------|--------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **Planner**    | decompose query → sub-tasks, pick sources | `single_subtask_planner` (one task, all sources) | split a query into parallel sub-goals                                                                                                                                                                                                                    |
+| **Formulator** | sub-task → concrete search queries        | `identity_formulator` (verbatim)                 | rewrite / expand / HyDE (`make_llm_formulator`)                                                                                                                                                                                                          |
+| **Retriever**  | run one query against one source          | *injected at the leaf* (`ir.as_retriever`)       | add web / SQL / graph backends                                                                                                                                                                                                                           |
+| **Evaluator**  | relevance + sufficiency + **back-edge**   | `passthrough_evaluator` (keep all, stop)         | judge sufficiency & re-query (`make_llm_evaluator`)                                                                                                                                                                                                      |
+| **Reranker**   | final cross-source ordering (fan-in)      | `rrf_reranker` (rank fusion)                     | weight sources, change fusion                                                                                                                                                                                                                            |
+| **Citer**      | confirm each result supports its use      | `identity_citer` (no-op)                         | `make_citer(verifier, *, claim_of, unsupported)`: pure-code check that each result’s evidence quote is in its text, or in the content the judge read (`quote_verifier`, `make_overlap_verifier`); an NLI or LLM verifier plugs in at the `Verifier` seam |
 
 **`Budget`** bounds the loop (`max_rounds`, `max_sources_per_task`, `max_results_per_task`) — the safety net under the (harder) sufficiency decision. A task with more than `max_sources_per_task` sources searches the first ones and warns with the names of the rest.
 
@@ -299,7 +299,7 @@ Inject an LLM `formulator` (query rewrite/HyDE) and `evaluator` (sufficiency
 | [`evidence_claim_of`](_autosummary/raglab.html.md#raglab.evidence_claim_of)(result)                         | Default claim: the result's `metadata['evidence_quote']`, if it has one.                                                         |
 | [`make_citer`](_autosummary/raglab.html.md#raglab.make_citer)([verifier, claim_of, ...])             | Build a [`Citer`](_autosummary/raglab.agent.html.md#raglab.agent.Citer) that verifies each result's claim.             |
 | [`make_overlap_verifier`](_autosummary/raglab.html.md#raglab.make_overlap_verifier)(\*[, min_overlap, ...])     | A verifier: supported iff a sentence holds `min_overlap` of the claim's words.                                                   |
-| [`quote_verifier`](_autosummary/raglab.html.md#raglab.quote_verifier)(claim, result, \*[, min_chars])    | Supported iff *claim* occurs verbatim in the result's text (normalised).                                                         |
+| [`quote_verifier`](_autosummary/raglab.html.md#raglab.quote_verifier)(claim, result, \*[, min_chars])    | Supported iff *claim* occurs verbatim (normalised) in the result's text or evidence.                                             |
 | [`make_llm_formulator`](_autosummary/raglab.html.md#raglab.make_llm_formulator)(\*[, formulate, params])      | An LLM-backed raglab [`Formulator`](_autosummary/raglab.agent.html.md#raglab.agent.Formulator).                        |
 | [`make_llm_evaluator`](_autosummary/raglab.html.md#raglab.make_llm_evaluator)(\*[, judge, ...])              | An LLM-backed raglab [`Evaluator`](_autosummary/raglab.agent.html.md#raglab.agent.Evaluator) (turns on the back-edge). |
 | [`apply_gates`](_autosummary/raglab.html.md#raglab.apply_gates)(proposed, content, \*[, levels, ...]) | The level a judge's proposal is allowed, after calibration and the gates.                                                        |
@@ -793,15 +793,30 @@ the agent accepts either, or any `Mapping[name, Retriever]`.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[`SearchHit`]]]
 
-### raglab.make_citer(verifier=<function quote_verifier>, \*, claim_of=<function evidence_claim_of>, unsupported='drop', require_claim=False)
+### raglab.make_citer(verifier=<function quote_verifier>, \*, claim_of=<function evidence_claim_of>, unsupported=None, require_claim=False)
 
 Build a [`Citer`](_autosummary/raglab.agent.html.md#raglab.agent.Citer) that verifies each result’s claim.
 
 Each result carries the verdict in `metadata['citation']`
 (`{'supported', 'claim', 'evidence_quote', 'reason'}`). `unsupported`:
 `'drop'` removes failing results, `'flag'` and `'keep'` leave them in
-order (`'keep'` without annotating them). A result with no claim has nothing
-to verify: kept as is, or dropped when `require_claim`. Order is preserved.
+order (`'keep'` without annotating them). By default failing results are dropped,
+except where the claim is a quote that a graded evaluator recorded: that evaluator
+kept the result knowing whether it found the quote, so the result is flagged (a
+quote put in the place of one that was not found is flagged too).
+A result carries one claim, also when several sub-tasks found it. A
+result with no claim has nothing to verify: kept as is, or dropped when
+`require_claim`. Order is preserved.
+
+```pycon
+>>> from ir import SearchHit
+>>> recorded = {"evidence_quote": "cats bark", "evidence_text": ""}
+>>> hit = SearchHit("a", "k", 1.0, "Cats purr.", recorded)
+>>> [r.metadata["citation"]["supported"] for r in make_citer()([hit])]
+[False]
+>>> make_citer(unsupported="drop")([hit])
+[]
+```
 
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`Sequence`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[`SearchHit`]], [`Sequence`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[`SearchHit`]]
@@ -847,7 +862,11 @@ A candidate is judged the first time it appears in a pool for a goal, with one
 judge call, and its label is remembered for later rounds, so a kept hit is not
 re-judged (nor lost to a later failing call). A label given on a loaded body
 holds for every snippet of the artifact; with nothing to load, it holds for the
-judged snippet only, and another one is judged anew. `Judgement.graded` is
+judged snippet only, and another one is judged anew. A hit in
+`Judgement.relevant` has the judge’s quote, when it gave one and the result came
+without an `evidence_quote` of its own, in `metadata["evidence_quote"]` and
+the span of the judged content that it copies in `metadata["evidence_text"]`,
+empty when the quote is not in there. `Judgement.graded` is
 keyed by `artifact_id`; an id found in several sources carries its best
 label. A reply that does not parse, or a judge call that raises, leaves the
 candidate ungraded (logged); when every judge call of a round raises and no
@@ -989,7 +1008,7 @@ Pass-through critic: keep everything, declare sufficient, never re-query.
 
 ### raglab.quote_verifier(claim, result, `*`, min_chars=3)
 
-Supported iff *claim* occurs verbatim in the result’s text (normalised).
+Supported iff *claim* occurs verbatim (normalised) in the result’s text or evidence.
 
 * **Return type:**
   [`Verdict`](_autosummary/raglab.citing.html.md#raglab.citing.Verdict)
@@ -1657,13 +1676,15 @@ Citer / Verifier as pure code: confirm that each result supports its use.
 A [`Citer`](_autosummary/raglab.agent.html.md#raglab.agent.Citer) receives the final ranked results and returns them.
 Verification needs a *claim* (what the result is being used for); the agent has no
 generated text, so the claim comes from an injected `claim_of` (by default the
-`evidence_quote` a graded evaluator recorded, see [`raglab.judging`](_autosummary/raglab.judging.html.md#module-raglab.judging)). The
+`evidence_quote` a graded evaluator recorded, see [`raglab.judging`](_autosummary/raglab.judging.html.md#module-raglab.judging)). That quote
+comes from the content the judge read, of which the result’s text may be a snippet: the
+evaluator records the span it copies too (`evidence_text`), and both are read here. The
 judgement itself is an injected [`Verifier`](_autosummary/raglab.citing.html.md#raglab.citing.Verifier) `(claim, result) -> Verdict`.
 
 Two deterministic verifiers ship, needing no model and no dependency:
 
 - [`quote_verifier()`](_autosummary/raglab.citing.html.md#raglab.citing.quote_verifier): the claim is a quote; supported iff it occurs verbatim
-  (whitespace and case insensitive) in the result’s text;
+  (whitespace and case insensitive) in the result’s text, or in its `evidence_text`;
 - [`make_overlap_verifier()`](_autosummary/raglab.citing.html.md#raglab.citing.make_overlap_verifier): supported iff enough of the claim’s words occur in
   one sentence of the text (a lexical check, strictly weaker than an NLI model,
   which can be injected at the same seam).
@@ -1696,7 +1717,7 @@ supported iff at least one of the results the generator was given supports it.
 
 ### Functions
 
-| [`quote_verifier`](_autosummary/raglab.citing.html.md#raglab.citing.quote_verifier)(claim, result, \*[, min_chars])   | Supported iff *claim* occurs verbatim in the result's text (normalised).                                             |
+| [`quote_verifier`](_autosummary/raglab.citing.html.md#raglab.citing.quote_verifier)(claim, result, \*[, min_chars])   | Supported iff *claim* occurs verbatim (normalised) in the result's text or evidence.                                 |
 |---------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------|
 | [`make_overlap_verifier`](_autosummary/raglab.citing.html.md#raglab.citing.make_overlap_verifier)(\*[, min_overlap, ...])    | A verifier: supported iff a sentence holds `min_overlap` of the claim's words.                                       |
 | [`evidence_claim_of`](_autosummary/raglab.citing.html.md#raglab.citing.evidence_claim_of)(result)                        | Default claim: the result's `metadata['evidence_quote']`, if it has one.                                             |
@@ -1783,15 +1804,30 @@ Default claim: the result’s `metadata['evidence_quote']`, if it has one.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### raglab.citing.make_citer(verifier=<function quote_verifier>, \*, claim_of=<function evidence_claim_of>, unsupported='drop', require_claim=False)
+### raglab.citing.make_citer(verifier=<function quote_verifier>, \*, claim_of=<function evidence_claim_of>, unsupported=None, require_claim=False)
 
 Build a [`Citer`](_autosummary/raglab.agent.html.md#raglab.agent.Citer) that verifies each result’s claim.
 
 Each result carries the verdict in `metadata['citation']`
 (`{'supported', 'claim', 'evidence_quote', 'reason'}`). `unsupported`:
 `'drop'` removes failing results, `'flag'` and `'keep'` leave them in
-order (`'keep'` without annotating them). A result with no claim has nothing
-to verify: kept as is, or dropped when `require_claim`. Order is preserved.
+order (`'keep'` without annotating them). By default failing results are dropped,
+except where the claim is a quote that a graded evaluator recorded: that evaluator
+kept the result knowing whether it found the quote, so the result is flagged (a
+quote put in the place of one that was not found is flagged too).
+A result carries one claim, also when several sub-tasks found it. A
+result with no claim has nothing to verify: kept as is, or dropped when
+`require_claim`. Order is preserved.
+
+```pycon
+>>> from ir import SearchHit
+>>> recorded = {"evidence_quote": "cats bark", "evidence_text": ""}
+>>> hit = SearchHit("a", "k", 1.0, "Cats purr.", recorded)
+>>> [r.metadata["citation"]["supported"] for r in make_citer()([hit])]
+[False]
+>>> make_citer(unsupported="drop")([hit])
+[]
+```
 
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`Sequence`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[`SearchHit`]], [`Sequence`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[`SearchHit`]]
@@ -1808,7 +1844,7 @@ case-insensitively; a claim with fewer than `min_words` words is refused.
 
 ### raglab.citing.quote_verifier(claim, result, `*`, min_chars=3)
 
-Supported iff *claim* occurs verbatim in the result’s text (normalised).
+Supported iff *claim* occurs verbatim (normalised) in the result’s text or evidence.
 
 * **Return type:**
   [`Verdict`](_autosummary/raglab.citing.html.md#raglab.citing.Verdict)
@@ -1867,7 +1903,8 @@ proposes; deterministic gates here dispose:
 
 The result is a [`Judgement`](_autosummary/raglab.agent.html.md#raglab.agent.Judgement) whose additive `graded` map
 carries every label, whose `relevant` keeps the candidates at or above
-`relevant_level`, and whose back-edge comes from an injected `refine` policy
+`relevant_level` (each with the judge’s quote, if any, in its metadata, for
+[`raglab.make_citer()`](_autosummary/raglab.html.md#raglab.make_citer)), and whose back-edge comes from an injected `refine` policy
 (none by default: the loop stops). As in [`raglab.llm`](_autosummary/raglab.llm.html.md#module-raglab.llm), the default judge is
 built lazily on `oa`, so `import raglab` stays offline, and a judge that
 fails on a candidate leaves it ungraded rather than guessing.
@@ -1961,7 +1998,11 @@ A candidate is judged the first time it appears in a pool for a goal, with one
 judge call, and its label is remembered for later rounds, so a kept hit is not
 re-judged (nor lost to a later failing call). A label given on a loaded body
 holds for every snippet of the artifact; with nothing to load, it holds for the
-judged snippet only, and another one is judged anew. `Judgement.graded` is
+judged snippet only, and another one is judged anew. A hit in
+`Judgement.relevant` has the judge’s quote, when it gave one and the result came
+without an `evidence_quote` of its own, in `metadata["evidence_quote"]` and
+the span of the judged content that it copies in `metadata["evidence_text"]`,
+empty when the quote is not in there. `Judgement.graded` is
 keyed by `artifact_id`; an id found in several sources carries its best
 label. A reply that does not parse, or a judge call that raises, leaves the
 candidate ungraded (logged); when every judge call of a round raises and no
@@ -2461,7 +2502,10 @@ Label `corpus` for each of `facets` with a graded judge; see the module.
   * **reformulate** ([`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`GradedLabel`](_autosummary/raglab.agent.html.md#raglab.agent.GradedLabel)]], str | None] | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – gap-driven reformulation; when a facet has fewer than
     `min_covered` labels at `coverage_level` it gets a new query, which
     becomes the facet’s next sub-task. `None` (default): one round each.
-  * **budget** ([`Budget`](_autosummary/raglab.agent.html.md#raglab.agent.Budget) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – the loop bounds (`max_rounds` caps the reformulations).
+  * **budget** ([`Budget`](_autosummary/raglab.agent.html.md#raglab.agent.Budget) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – the loop bounds (`max_rounds` caps the reformulations). `None`
+    (default) judges every candidate that the queries retrieve, with one judge
+    call each. A budget’s `max_results_per_task` holds back what is over it;
+    a warning says how many candidates it kept from the judge.
   * **\*\*evaluator_kwargs** ([`Any`](https://docs.python.org/3/library/typing.html#typing.Any)) – forwarded to
     [`make_graded_rubric_evaluator()`](_autosummary/raglab.judging.html.md#raglab.judging.make_graded_rubric_evaluator) (`rubric`,
     `calibration_offset`, `disclose_kwargs`, `rng`, …).
@@ -2544,7 +2588,10 @@ Label `corpus` for each of `facets` with a graded judge; see the module.
   * **reformulate** ([`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`GradedLabel`](_autosummary/raglab.agent.html.md#raglab.agent.GradedLabel)]], str | None] | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – gap-driven reformulation; when a facet has fewer than
     `min_covered` labels at `coverage_level` it gets a new query, which
     becomes the facet’s next sub-task. `None` (default): one round each.
-  * **budget** ([`Budget`](_autosummary/raglab.agent.html.md#raglab.agent.Budget) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – the loop bounds (`max_rounds` caps the reformulations).
+  * **budget** ([`Budget`](_autosummary/raglab.agent.html.md#raglab.agent.Budget) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – the loop bounds (`max_rounds` caps the reformulations). `None`
+    (default) judges every candidate that the queries retrieve, with one judge
+    call each. A budget’s `max_results_per_task` holds back what is over it;
+    a warning says how many candidates it kept from the judge.
   * **\*\*evaluator_kwargs** ([`Any`](https://docs.python.org/3/library/typing.html#typing.Any)) – forwarded to
     [`make_graded_rubric_evaluator()`](_autosummary/raglab.judging.html.md#raglab.judging.make_graded_rubric_evaluator) (`rubric`,
     `calibration_offset`, `disclose_kwargs`, `rng`, …).
@@ -2580,18 +2627,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-26 00:50 UTC** from commit ec24e40 on branch main, for **raglab 0.2.20** (from pyproject.toml).
+This documentation was built on **2026-12-26 03:26 UTC** from commit f8e03fd on branch main, for **raglab 0.2.21** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.2.20) is behind the latest release on PyPI (0.2.21): `pip install raglab` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | ec24e4018d9b822da1e470141d11828c1c2d18fb |
+| Commit              | f8e03fd3ba7bb33afaa7d01a4611a29fb20bc439 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -2602,9 +2647,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/raglab                                                                 |
-| Run          | 51873187470                                                                   |
+| Run          | 51890086176                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | ec24e4018d9b822da1e470141d11828c1c2d18fb (in the history of the built commit) |
+| Event commit | f8e03fd3ba7bb33afaa7d01a4611a29fb20bc439 (in the history of the built commit) |
 
 ## Tools
 
@@ -2629,13 +2674,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.2.21, newer than the documented version (0.2.20).
+Latest release: 0.2.21, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/raglab && cd raglab
-git checkout ec24e4018d9b822da1e470141d11828c1c2d18fb
+git checkout f8e03fd3ba7bb33afaa7d01a4611a29fb20bc439
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

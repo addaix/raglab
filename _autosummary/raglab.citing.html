@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=20e0ead2"></script>
+    <script src="../_static/documentation_options.js?v=84986ecb"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.2.20" />
+  <meta name="docsearch:version" content="0.2.21" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -402,12 +402,14 @@
 <p>A <a class="reference internal" href="raglab.agent.html#raglab.agent.Citer" title="raglab.agent.Citer"><code class="xref py py-class docutils literal notranslate"><span class="pre">Citer</span></code></a> receives the final ranked results and returns them.
 Verification needs a <em>claim</em> (what the result is being used for); the agent has no
 generated text, so the claim comes from an injected <code class="docutils literal notranslate"><span class="pre">claim_of</span></code> (by default the
-<code class="docutils literal notranslate"><span class="pre">evidence_quote</span></code> a graded evaluator recorded, see <a class="reference internal" href="raglab.judging.html#module-raglab.judging" title="raglab.judging"><code class="xref py py-mod docutils literal notranslate"><span class="pre">raglab.judging</span></code></a>). The
+<code class="docutils literal notranslate"><span class="pre">evidence_quote</span></code> a graded evaluator recorded, see <a class="reference internal" href="raglab.judging.html#module-raglab.judging" title="raglab.judging"><code class="xref py py-mod docutils literal notranslate"><span class="pre">raglab.judging</span></code></a>). That quote
+comes from the content the judge read, of which the result’s text may be a snippet: the
+evaluator records the span it copies too (<code class="docutils literal notranslate"><span class="pre">evidence_text</span></code>), and both are read here. The
 judgement itself is an injected <a class="reference internal" href="#raglab.citing.Verifier" title="raglab.citing.Verifier"><code class="xref py py-data docutils literal notranslate"><span class="pre">Verifier</span></code></a> <code class="docutils literal notranslate"><span class="pre">(claim,</span> <span class="pre">result)</span> <span class="pre">-&gt;</span> <span class="pre">Verdict</span></code>.</p>
 <p>Two deterministic verifiers ship, needing no model and no dependency:</p>
 <ul class="simple">
 <li><p><a class="reference internal" href="#raglab.citing.quote_verifier" title="raglab.citing.quote_verifier"><code class="xref py py-func docutils literal notranslate"><span class="pre">quote_verifier()</span></code></a>: the claim is a quote; supported iff it occurs verbatim
-(whitespace and case insensitive) in the result’s text;</p></li>
+(whitespace and case insensitive) in the result’s text, or in its <code class="docutils literal notranslate"><span class="pre">evidence_text</span></code>;</p></li>
 <li><p><a class="reference internal" href="#raglab.citing.make_overlap_verifier" title="raglab.citing.make_overlap_verifier"><code class="xref py py-func docutils literal notranslate"><span class="pre">make_overlap_verifier()</span></code></a>: supported iff enough of the claim’s words occur in
 one sentence of the text (a lexical check, strictly weaker than an NLI model,
 which can be injected at the same seam).</p></li>
@@ -443,7 +445,7 @@ supported iff at least one of the results the generator was given supports it.</
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="#raglab.citing.quote_verifier" title="raglab.citing.quote_verifier"><code class="xref py py-obj docutils literal notranslate"><span class="pre">quote_verifier</span></code></a>(claim, result, *[, min_chars])</p></td>
-<td><p>Supported iff <em>claim</em> occurs verbatim in the result's text (normalised).</p></td>
+<td><p>Supported iff <em>claim</em> occurs verbatim (normalised) in the result's text or evidence.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#raglab.citing.make_overlap_verifier" title="raglab.citing.make_overlap_verifier"><code class="xref py py-obj docutils literal notranslate"><span class="pre">make_overlap_verifier</span></code></a>(*[, min_overlap, ...])</p></td>
 <td><p>A verifier: supported iff a sentence holds <code class="docutils literal notranslate"><span class="pre">min_overlap</span></code> of the claim's words.</p></td>
@@ -585,13 +587,27 @@ never guessed.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="raglab.citing.make_citer">
-<span class="sig-prename descclassname"><span class="pre">raglab.citing.</span></span><span class="sig-name descname"><span class="pre">make_citer</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">verifier</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">quote_verifier&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">claim_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">evidence_claim_of&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unsupported</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'drop'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">require_claim</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/raglab/citing.html#make_citer"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#raglab.citing.make_citer" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">raglab.citing.</span></span><span class="sig-name descname"><span class="pre">make_citer</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">verifier</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">quote_verifier&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">claim_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">evidence_claim_of&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unsupported</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">require_claim</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/raglab/citing.html#make_citer"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#raglab.citing.make_citer" title="Link to this definition">#</a></dt>
 <dd><p>Build a <a class="reference internal" href="raglab.agent.html#raglab.agent.Citer" title="raglab.agent.Citer"><code class="xref py py-class docutils literal notranslate"><span class="pre">Citer</span></code></a> that verifies each result’s claim.</p>
 <p>Each result carries the verdict in <code class="docutils literal notranslate"><span class="pre">metadata['citation']</span></code>
 (<code class="docutils literal notranslate"><span class="pre">{'supported',</span> <span class="pre">'claim',</span> <span class="pre">'evidence_quote',</span> <span class="pre">'reason'}</span></code>). <code class="docutils literal notranslate"><span class="pre">unsupported</span></code>:
 <code class="docutils literal notranslate"><span class="pre">'drop'</span></code> removes failing results, <code class="docutils literal notranslate"><span class="pre">'flag'</span></code> and <code class="docutils literal notranslate"><span class="pre">'keep'</span></code> leave them in
-order (<code class="docutils literal notranslate"><span class="pre">'keep'</span></code> without annotating them). A result with no claim has nothing
-to verify: kept as is, or dropped when <code class="docutils literal notranslate"><span class="pre">require_claim</span></code>. Order is preserved.</p>
+order (<code class="docutils literal notranslate"><span class="pre">'keep'</span></code> without annotating them). By default failing results are dropped,
+except where the claim is a quote that a graded evaluator recorded: that evaluator
+kept the result knowing whether it found the quote, so the result is flagged (a
+quote put in the place of one that was not found is flagged too).
+A result carries one claim, also when several sub-tasks found it. A
+result with no claim has nothing to verify: kept as is, or dropped when
+<code class="docutils literal notranslate"><span class="pre">require_claim</span></code>. Order is preserved.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">ir</span><span class="w"> </span><span class="kn">import</span> <span class="n">SearchHit</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">recorded</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"evidence_quote"</span><span class="p">:</span> <span class="s2">"cats bark"</span><span class="p">,</span> <span class="s2">"evidence_text"</span><span class="p">:</span> <span class="s2">""</span><span class="p">}</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">hit</span> <span class="o">=</span> <span class="n">SearchHit</span><span class="p">(</span><span class="s2">"a"</span><span class="p">,</span> <span class="s2">"k"</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="s2">"Cats purr."</span><span class="p">,</span> <span class="n">recorded</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">r</span><span class="o">.</span><span class="n">metadata</span><span class="p">[</span><span class="s2">"citation"</span><span class="p">][</span><span class="s2">"supported"</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">make_citer</span><span class="p">()([</span><span class="n">hit</span><span class="p">])]</span>
+<span class="go">[False]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">make_citer</span><span class="p">(</span><span class="n">unsupported</span><span class="o">=</span><span class="s2">"drop"</span><span class="p">)([</span><span class="n">hit</span><span class="p">])</span>
+<span class="go">[]</span>
+</pre></div>
+</div>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Callable</span></code></a>[[<a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Sequence</span></code></a>[<code class="xref py py-class docutils literal notranslate"><span class="pre">SearchHit</span></code>]], <a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Sequence</span></code></a>[<code class="xref py py-class docutils literal notranslate"><span class="pre">SearchHit</span></code>]]</span></p>
@@ -615,7 +631,7 @@ case-insensitively; a claim with fewer than <code class="docutils literal notran
 <dl class="py function">
 <dt class="sig sig-object py" id="raglab.citing.quote_verifier">
 <span class="sig-prename descclassname"><span class="pre">raglab.citing.</span></span><span class="sig-name descname"><span class="pre">quote_verifier</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">claim</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">result</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">min_chars</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/raglab/citing.html#quote_verifier"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#raglab.citing.quote_verifier" title="Link to this definition">#</a></dt>
-<dd><p>Supported iff <em>claim</em> occurs verbatim in the result’s text (normalised).</p>
+<dd><p>Supported iff <em>claim</em> occurs verbatim (normalised) in the result’s text or evidence.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#raglab.citing.Verdict" title="raglab.citing.Verdict"><code class="xref py py-class docutils literal notranslate"><span class="pre">Verdict</span></code></a></span></p>

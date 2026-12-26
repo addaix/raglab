@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=20e0ead2"></script>
+    <script src="../../_static/documentation_options.js?v=84986ecb"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.2.20" />
+  <meta name="docsearch:version" content="0.2.21" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -732,7 +732,8 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">The result is a :class:`~raglab.agent.Judgement` whose additive ``graded`` map</span>
 <span class="sd">carries every label, whose ``relevant`` keeps the candidates at or above</span>
-<span class="sd">``relevant_level``, and whose back-edge comes from an injected ``refine`` policy</span>
+<span class="sd">``relevant_level`` (each with the judge's quote, if any, in its metadata, for</span>
+<span class="sd">:func:`raglab.make_citer`), and whose back-edge comes from an injected ``refine`` policy</span>
 <span class="sd">(none by default: the loop stops). As in :mod:`raglab.llm`, the default judge is</span>
 <span class="sd">built lazily on :mod:`oa`, so ``import raglab`` stays offline, and a judge that</span>
 <span class="sd">fails on a candidate leaves it ungraded rather than guessing.</span>
@@ -746,12 +747,14 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">import</span><span class="w"> </span><span class="nn">random</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">replace</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">NamedTuple</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">ir</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">ir.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">best_per_artifact</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">.agent</span><span class="w"> </span><span class="kn">import</span> <span class="n">Evaluator</span><span class="p">,</span> <span class="n">GradedLabel</span><span class="p">,</span> <span class="n">Judgement</span><span class="p">,</span> <span class="n">Result</span><span class="p">,</span> <span class="n">SubTask</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.citing</span><span class="w"> </span><span class="kn">import</span> <span class="n">EVIDENCE_QUOTE</span><span class="p">,</span> <span class="n">EVIDENCE_TEXT</span><span class="p">,</span> <span class="n">evidence_claim_of</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
     <span class="s2">"DEFAULT_LEVELS"</span><span class="p">,</span>
@@ -812,8 +815,32 @@ window.runMermaid = runMermaid;</script>
 <span class="n">_log</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_normalize_space</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-    <span class="k">return</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\s+"</span><span class="p">,</span> <span class="s2">" "</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_find_quote</span><span class="p">(</span><span class="n">quote</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">content</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The span of ``content`` that ``quote`` copies, or ``""`` when there is none.</span>
+
+<span class="sd">    Case and runs of whitespace are ignored: judges re-case and re-wrap what they copy.</span>
+
+<span class="sd">    &gt;&gt;&gt; _find_quote('a graph library', 'This is A Graph\\n  library.')</span>
+<span class="sd">    'A Graph\\n  library'</span>
+<span class="sd">    &gt;&gt;&gt; _find_quote('a tree', 'This is a graph library.')</span>
+<span class="sd">    ''</span>
+<span class="sd">    """</span>
+    <span class="n">folded</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">origin</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>  <span class="c1"># where in `content` each folded character comes from</span>
+    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">char</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">content</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">char</span><span class="o">.</span><span class="n">isspace</span><span class="p">():</span>
+            <span class="k">if</span> <span class="n">folded</span> <span class="ow">and</span> <span class="n">folded</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">" "</span><span class="p">:</span>
+                <span class="n">folded</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">" "</span><span class="p">)</span>
+                <span class="n">origin</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">i</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">char</span><span class="o">.</span><span class="n">casefold</span><span class="p">():</span>  <span class="c1"># one character may fold to several</span>
+                <span class="n">folded</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">c</span><span class="p">)</span>
+                <span class="n">origin</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">i</span><span class="p">)</span>
+    <span class="n">needle</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">quote</span><span class="o">.</span><span class="n">split</span><span class="p">())</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span>
+    <span class="n">start</span> <span class="o">=</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">folded</span><span class="p">)</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="n">needle</span><span class="p">)</span> <span class="k">if</span> <span class="n">needle</span> <span class="k">else</span> <span class="o">-</span><span class="mi">1</span>
+    <span class="k">if</span> <span class="n">start</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">""</span>
+    <span class="k">return</span> <span class="n">content</span><span class="p">[</span><span class="n">origin</span><span class="p">[</span><span class="n">start</span><span class="p">]</span> <span class="p">:</span> <span class="n">origin</span><span class="p">[</span><span class="n">start</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">needle</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span>
 
 
 <div class="viewcode-block" id="apply_gates">
@@ -848,8 +875,10 @@ window.runMermaid = runMermaid;</script>
     <span class="n">rank</span> <span class="o">=</span> <span class="n">levels</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">proposed</span><span class="o">.</span><span class="n">level</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">calibration_offset</span><span class="p">:</span>
         <span class="n">rank</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="n">math</span><span class="o">.</span><span class="n">floor</span><span class="p">(</span><span class="n">rank</span> <span class="o">+</span> <span class="n">calibration_offset</span> <span class="o">+</span> <span class="mf">0.5</span><span class="p">),</span> <span class="mi">0</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">levels</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
-    <span class="n">quote</span> <span class="o">=</span> <span class="n">_normalize_space</span><span class="p">(</span><span class="n">proposed</span><span class="o">.</span><span class="n">evidence_quote</span><span class="p">)</span>
-    <span class="n">quoted</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">quote</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">min_quote_chars</span> <span class="ow">and</span> <span class="n">quote</span> <span class="ow">in</span> <span class="n">_normalize_space</span><span class="p">(</span><span class="n">content</span><span class="p">)</span>
+    <span class="n">quote</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">proposed</span><span class="o">.</span><span class="n">evidence_quote</span><span class="o">.</span><span class="n">split</span><span class="p">())</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span>
+    <span class="n">quoted</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">quote</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">min_quote_chars</span> <span class="ow">and</span> <span class="p">(</span>
+        <span class="ow">not</span> <span class="n">quote</span> <span class="ow">or</span> <span class="nb">bool</span><span class="p">(</span><span class="n">_find_quote</span><span class="p">(</span><span class="n">quote</span><span class="p">,</span> <span class="n">content</span><span class="p">))</span>
+    <span class="p">)</span>
     <span class="k">if</span> <span class="n">rank</span> <span class="o">&lt;</span> <span class="n">cap</span> <span class="ow">and</span> <span class="p">(</span>
         <span class="ow">not</span> <span class="n">proposed</span><span class="o">.</span><span class="n">is_supported</span> <span class="ow">or</span> <span class="p">(</span><span class="n">require_evidence_quote</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">quoted</span><span class="p">)</span>
     <span class="p">):</span>
@@ -903,6 +932,32 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="p">[</span><span class="n">d</span><span class="o">.</span><span class="n">body</span> <span class="ow">or</span> <span class="kc">None</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">disclosed</span><span class="p">]</span>
 
 
+<span class="k">class</span><span class="w"> </span><span class="nc">_Judged</span><span class="p">(</span><span class="n">NamedTuple</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""A label, the quote the judge gave for it, and the span of the content it copies."""</span>
+
+    <span class="n">label</span><span class="p">:</span> <span class="n">GradedLabel</span>
+    <span class="n">quote</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">found</span><span class="p">:</span> <span class="nb">str</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_with_evidence</span><span class="p">(</span><span class="n">hit</span><span class="p">:</span> <span class="n">Result</span><span class="p">,</span> <span class="n">judged</span><span class="p">:</span> <span class="n">_Judged</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Result</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""``hit`` with the judge's quote in its metadata, as :mod:`raglab.citing` reads it.</span>
+
+<span class="sd">    What an earlier evaluation recorded is replaced, or removed when this one has no</span>
+<span class="sd">    quote. A quote that no evaluator recorded (it has no text beside it) is the caller's</span>
+<span class="sd">    claim: it stays, and the judge's is not recorded.</span>
+<span class="sd">    """</span>
+    <span class="n">metadata</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">hit</span><span class="o">.</span><span class="n">metadata</span> <span class="ow">or</span> <span class="p">{})</span>
+    <span class="k">if</span> <span class="n">EVIDENCE_TEXT</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">metadata</span> <span class="ow">and</span> <span class="n">evidence_claim_of</span><span class="p">(</span><span class="n">hit</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">hit</span>
+    <span class="k">if</span> <span class="n">EVIDENCE_TEXT</span> <span class="ow">in</span> <span class="n">metadata</span><span class="p">:</span>
+        <span class="k">del</span> <span class="n">metadata</span><span class="p">[</span><span class="n">EVIDENCE_TEXT</span><span class="p">]</span>
+        <span class="n">metadata</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">EVIDENCE_QUOTE</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">judged</span><span class="o">.</span><span class="n">quote</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+        <span class="n">metadata</span> <span class="o">|=</span> <span class="p">{</span><span class="n">EVIDENCE_QUOTE</span><span class="p">:</span> <span class="n">judged</span><span class="o">.</span><span class="n">quote</span><span class="p">,</span> <span class="n">EVIDENCE_TEXT</span><span class="p">:</span> <span class="n">judged</span><span class="o">.</span><span class="n">found</span><span class="p">}</span>
+    <span class="k">return</span> <span class="n">hit</span> <span class="k">if</span> <span class="n">metadata</span> <span class="o">==</span> <span class="n">hit</span><span class="o">.</span><span class="n">metadata</span> <span class="k">else</span> <span class="n">replace</span><span class="p">(</span><span class="n">hit</span><span class="p">,</span> <span class="n">metadata</span><span class="o">=</span><span class="n">metadata</span><span class="p">)</span>
+
+
 <div class="viewcode-block" id="make_graded_rubric_evaluator">
 <a class="viewcode-back" href="../../_autosummary/raglab.judging.html#raglab.make_graded_rubric_evaluator">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">make_graded_rubric_evaluator</span><span class="p">(</span>
@@ -947,7 +1002,11 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    judge call, and its label is remembered for later rounds, so a kept hit is not</span>
 <span class="sd">    re-judged (nor lost to a later failing call). A label given on a loaded body</span>
 <span class="sd">    holds for every snippet of the artifact; with nothing to load, it holds for the</span>
-<span class="sd">    judged snippet only, and another one is judged anew. ``Judgement.graded`` is</span>
+<span class="sd">    judged snippet only, and another one is judged anew. A hit in</span>
+<span class="sd">    ``Judgement.relevant`` has the judge's quote, when it gave one and the result came</span>
+<span class="sd">    without an ``evidence_quote`` of its own, in ``metadata["evidence_quote"]`` and</span>
+<span class="sd">    the span of the judged content that it copies in ``metadata["evidence_text"]``,</span>
+<span class="sd">    empty when the quote is not in there. ``Judgement.graded`` is</span>
 <span class="sd">    keyed by ``artifact_id``; an id found in several sources carries its best</span>
 <span class="sd">    label. A reply that does not parse, or a judge call that raises, leaves the</span>
 <span class="sd">    candidate ungraded (logged); when every judge call of a round raises and no</span>
@@ -967,13 +1026,13 @@ window.runMermaid = runMermaid;</script>
     <span class="n">disclose_kwargs</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">disclose_kwargs</span> <span class="ow">or</span> <span class="p">{})</span>
     <span class="n">state</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">GradedJudge</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="c1"># the last part of a key is the snippet that was judged, None for a loaded body</span>
-    <span class="n">memo</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">],</span> <span class="n">GradedLabel</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">memo</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">],</span> <span class="n">_Judged</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">label_of</span><span class="p">(</span><span class="n">task</span><span class="p">:</span> <span class="n">SubTask</span><span class="p">,</span> <span class="n">hit</span><span class="p">:</span> <span class="n">Result</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">GradedLabel</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">judged_before</span><span class="p">(</span><span class="n">task</span><span class="p">:</span> <span class="n">SubTask</span><span class="p">,</span> <span class="n">hit</span><span class="p">:</span> <span class="n">Result</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">_Judged</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">for</span> <span class="n">judged_on</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">hit</span><span class="o">.</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">):</span>
-            <span class="n">label</span> <span class="o">=</span> <span class="n">memo</span><span class="o">.</span><span class="n">get</span><span class="p">((</span><span class="n">task</span><span class="o">.</span><span class="n">goal</span><span class="p">,</span> <span class="n">hit</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="n">hit</span><span class="o">.</span><span class="n">artifact_id</span><span class="p">,</span> <span class="n">judged_on</span><span class="p">))</span>
-            <span class="k">if</span> <span class="n">label</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="k">return</span> <span class="n">label</span>
+            <span class="n">judged</span> <span class="o">=</span> <span class="n">memo</span><span class="o">.</span><span class="n">get</span><span class="p">((</span><span class="n">task</span><span class="o">.</span><span class="n">goal</span><span class="p">,</span> <span class="n">hit</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="n">hit</span><span class="o">.</span><span class="n">artifact_id</span><span class="p">,</span> <span class="n">judged_on</span><span class="p">))</span>
+            <span class="k">if</span> <span class="n">judged</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">return</span> <span class="n">judged</span>
         <span class="k">return</span> <span class="kc">None</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">ask</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="nb">str</span><span class="p">:</span>
@@ -985,7 +1044,7 @@ window.runMermaid = runMermaid;</script>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">evaluator</span><span class="p">(</span><span class="n">task</span><span class="p">:</span> <span class="n">SubTask</span><span class="p">,</span> <span class="n">results</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Result</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Judgement</span><span class="p">:</span>
         <span class="n">hits</span> <span class="o">=</span> <span class="n">best_per_artifact</span><span class="p">(</span><span class="n">results</span><span class="p">)</span>
-        <span class="n">todo</span> <span class="o">=</span> <span class="p">[</span><span class="n">h</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">hits</span> <span class="k">if</span> <span class="n">label_of</span><span class="p">(</span><span class="n">task</span><span class="p">,</span> <span class="n">h</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">]</span>
+        <span class="n">todo</span> <span class="o">=</span> <span class="p">[</span><span class="n">h</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">hits</span> <span class="k">if</span> <span class="n">judged_before</span><span class="p">(</span><span class="n">task</span><span class="p">,</span> <span class="n">h</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">]</span>
         <span class="n">bodies</span> <span class="o">=</span> <span class="n">_bodies</span><span class="p">(</span><span class="n">todo</span><span class="p">,</span> <span class="n">disclose_level</span><span class="p">,</span> <span class="n">disclose_kwargs</span><span class="p">)</span> <span class="k">if</span> <span class="n">todo</span> <span class="k">else</span> <span class="p">[]</span>
         <span class="n">errors</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="ne">Exception</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="k">for</span> <span class="n">hit</span><span class="p">,</span> <span class="n">body</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">todo</span><span class="p">,</span> <span class="n">bodies</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
@@ -1010,7 +1069,7 @@ window.runMermaid = runMermaid;</script>
             <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">,</span> <span class="ne">AttributeError</span><span class="p">)</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
                 <span class="n">_log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"unusable judge reply on </span><span class="si">%s</span><span class="s2">: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">hit</span><span class="o">.</span><span class="n">artifact_id</span><span class="p">,</span> <span class="n">error</span><span class="p">)</span>
                 <span class="k">continue</span>  <span class="c1"># left ungraded: never guess a level</span>
-            <span class="n">memo</span><span class="p">[(</span><span class="n">task</span><span class="o">.</span><span class="n">goal</span><span class="p">,</span> <span class="n">hit</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="n">hit</span><span class="o">.</span><span class="n">artifact_id</span><span class="p">,</span> <span class="n">judged_on</span><span class="p">)]</span> <span class="o">=</span> <span class="n">apply_gates</span><span class="p">(</span>
+            <span class="n">label</span> <span class="o">=</span> <span class="n">apply_gates</span><span class="p">(</span>
                 <span class="n">proposed</span><span class="p">,</span>
                 <span class="n">content</span><span class="p">,</span>
                 <span class="n">levels</span><span class="o">=</span><span class="n">levels</span><span class="p">,</span>
@@ -1019,22 +1078,22 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">calibration_offset</span><span class="o">=</span><span class="n">calibration_offset</span><span class="p">,</span>
                 <span class="n">min_quote_chars</span><span class="o">=</span><span class="n">min_quote_chars</span><span class="p">,</span>
             <span class="p">)</span>
-        <span class="n">labels</span> <span class="o">=</span> <span class="p">{</span>
-            <span class="p">(</span><span class="n">h</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="n">h</span><span class="o">.</span><span class="n">artifact_id</span><span class="p">):</span> <span class="n">label</span>
-            <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">hits</span>
-            <span class="k">if</span> <span class="p">(</span><span class="n">label</span> <span class="o">:=</span> <span class="n">label_of</span><span class="p">(</span><span class="n">task</span><span class="p">,</span> <span class="n">h</span><span class="p">))</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-        <span class="p">}</span>
+            <span class="n">quote</span> <span class="o">=</span> <span class="n">proposed</span><span class="o">.</span><span class="n">evidence_quote</span>
+            <span class="n">memo</span><span class="p">[(</span><span class="n">task</span><span class="o">.</span><span class="n">goal</span><span class="p">,</span> <span class="n">hit</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="n">hit</span><span class="o">.</span><span class="n">artifact_id</span><span class="p">,</span> <span class="n">judged_on</span><span class="p">)]</span> <span class="o">=</span> <span class="n">_Judged</span><span class="p">(</span>
+                <span class="n">label</span><span class="p">,</span> <span class="n">quote</span><span class="p">,</span> <span class="n">_find_quote</span><span class="p">(</span><span class="n">quote</span><span class="p">,</span> <span class="n">content</span><span class="p">)</span>
+            <span class="p">)</span>
+        <span class="n">verdicts</span> <span class="o">=</span> <span class="p">[(</span><span class="n">h</span><span class="p">,</span> <span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">hits</span> <span class="k">if</span> <span class="p">(</span><span class="n">v</span> <span class="o">:=</span> <span class="n">judged_before</span><span class="p">(</span><span class="n">task</span><span class="p">,</span> <span class="n">h</span><span class="p">))</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">]</span>
         <span class="n">graded</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">GradedLabel</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-        <span class="k">for</span> <span class="p">(</span><span class="n">_</span><span class="p">,</span> <span class="n">aid</span><span class="p">),</span> <span class="n">label</span> <span class="ow">in</span> <span class="n">labels</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="k">for</span> <span class="n">hit</span><span class="p">,</span> <span class="n">verdict</span> <span class="ow">in</span> <span class="n">verdicts</span><span class="p">:</span>
+            <span class="n">aid</span><span class="p">,</span> <span class="n">label</span> <span class="o">=</span> <span class="n">hit</span><span class="o">.</span><span class="n">artifact_id</span><span class="p">,</span> <span class="n">verdict</span><span class="o">.</span><span class="n">label</span>
             <span class="k">if</span> <span class="n">aid</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">graded</span> <span class="ow">or</span> <span class="n">levels</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">label</span><span class="o">.</span><span class="n">level</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">levels</span><span class="o">.</span><span class="n">index</span><span class="p">(</span>
                 <span class="n">graded</span><span class="p">[</span><span class="n">aid</span><span class="p">]</span><span class="o">.</span><span class="n">level</span>
             <span class="p">):</span>
                 <span class="n">graded</span><span class="p">[</span><span class="n">aid</span><span class="p">]</span> <span class="o">=</span> <span class="n">label</span>
         <span class="n">relevant</span> <span class="o">=</span> <span class="p">[</span>
-            <span class="n">h</span>
-            <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">hits</span>
-            <span class="k">if</span> <span class="p">(</span><span class="n">label</span> <span class="o">:=</span> <span class="n">labels</span><span class="o">.</span><span class="n">get</span><span class="p">((</span><span class="n">h</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="n">h</span><span class="o">.</span><span class="n">artifact_id</span><span class="p">)))</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-            <span class="ow">and</span> <span class="n">levels</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">label</span><span class="o">.</span><span class="n">level</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">keep</span>
+            <span class="n">_with_evidence</span><span class="p">(</span><span class="n">h</span><span class="p">,</span> <span class="n">v</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">h</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">verdicts</span>
+            <span class="k">if</span> <span class="n">levels</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">v</span><span class="o">.</span><span class="n">label</span><span class="o">.</span><span class="n">level</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">keep</span>
         <span class="p">]</span>
         <span class="k">if</span> <span class="n">errors</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">errors</span><span class="p">)</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="n">todo</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">relevant</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">errors</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>

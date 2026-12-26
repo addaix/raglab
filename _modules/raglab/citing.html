@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=20e0ead2"></script>
+    <script src="../../_static/documentation_options.js?v=84986ecb"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.2.20" />
+  <meta name="docsearch:version" content="0.2.21" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -717,13 +717,15 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">A :class:`~raglab.agent.Citer` receives the final ranked results and returns them.</span>
 <span class="sd">Verification needs a *claim* (what the result is being used for); the agent has no</span>
 <span class="sd">generated text, so the claim comes from an injected ``claim_of`` (by default the</span>
-<span class="sd">``evidence_quote`` a graded evaluator recorded, see :mod:`raglab.judging`). The</span>
+<span class="sd">``evidence_quote`` a graded evaluator recorded, see :mod:`raglab.judging`). That quote</span>
+<span class="sd">comes from the content the judge read, of which the result's text may be a snippet: the</span>
+<span class="sd">evaluator records the span it copies too (``evidence_text``), and both are read here. The</span>
 <span class="sd">judgement itself is an injected :data:`Verifier` ``(claim, result) -&gt; Verdict``.</span>
 
 <span class="sd">Two deterministic verifiers ship, needing no model and no dependency:</span>
 
 <span class="sd">- :func:`quote_verifier`: the claim is a quote; supported iff it occurs verbatim</span>
-<span class="sd">  (whitespace and case insensitive) in the result's text;</span>
+<span class="sd">  (whitespace and case insensitive) in the result's text, or in its ``evidence_text``;</span>
 <span class="sd">- :func:`make_overlap_verifier`: supported iff enough of the claim's words occur in</span>
 <span class="sd">  one sentence of the text (a lexical check, strictly weaker than an NLI model,</span>
 <span class="sd">  which can be injected at the same seam).</span>
@@ -754,6 +756,11 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Literal</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">.agent</span><span class="w"> </span><span class="kn">import</span> <span class="n">Result</span>
+
+<span class="c1">#: The metadata a graded evaluator records on a result: the quote its judge gave, and the</span>
+<span class="c1">#: span of the judged content that the quote copies (empty when it is not in there).</span>
+<span class="n">EVIDENCE_QUOTE</span> <span class="o">=</span> <span class="s2">"evidence_quote"</span>
+<span class="n">EVIDENCE_TEXT</span> <span class="o">=</span> <span class="s2">"evidence_text"</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
     <span class="s2">"Verdict"</span><span class="p">,</span>
@@ -811,14 +818,20 @@ window.runMermaid = runMermaid;</script>
 <span class="n">_SENTENCE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?&lt;=[.!?])\s+|\n+"</span><span class="p">)</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_texts</span><span class="p">(</span><span class="n">result</span><span class="p">:</span> <span class="n">Result</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""What a result can support a claim with: its text, and the evidence recorded on it."""</span>
+    <span class="n">recorded</span> <span class="o">=</span> <span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">metadata</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">EVIDENCE_TEXT</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="n">recorded</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">recorded</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
+
+
 <div class="viewcode-block" id="quote_verifier">
 <a class="viewcode-back" href="../../_autosummary/raglab.citing.html#raglab.quote_verifier">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">quote_verifier</span><span class="p">(</span><span class="n">claim</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">result</span><span class="p">:</span> <span class="n">Result</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">min_chars</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">3</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Verdict</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Supported iff *claim* occurs verbatim in the result's text (normalised)."""</span>
+<span class="w">    </span><span class="sd">"""Supported iff *claim* occurs verbatim (normalised) in the result's text or evidence."""</span>
     <span class="n">needle</span> <span class="o">=</span> <span class="n">_norm</span><span class="p">(</span><span class="n">claim</span><span class="p">)</span>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">needle</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">min_chars</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">Verdict</span><span class="p">(</span><span class="kc">False</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="sa">f</span><span class="s2">"claim shorter than </span><span class="si">{</span><span class="n">min_chars</span><span class="si">}</span><span class="s2"> characters"</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">needle</span> <span class="ow">in</span> <span class="n">_norm</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">):</span>
+    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">needle</span> <span class="ow">in</span> <span class="n">_norm</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="k">for</span> <span class="n">text</span> <span class="ow">in</span> <span class="n">_texts</span><span class="p">(</span><span class="n">result</span><span class="p">)):</span>
         <span class="k">return</span> <span class="n">Verdict</span><span class="p">(</span><span class="kc">True</span><span class="p">,</span> <span class="n">evidence_quote</span><span class="o">=</span><span class="n">claim</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
     <span class="k">return</span> <span class="n">Verdict</span><span class="p">(</span><span class="kc">False</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="s2">"quote not found in the result's text"</span><span class="p">)</span></div>
 
@@ -838,7 +851,11 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">words</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">min_words</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">Verdict</span><span class="p">(</span><span class="kc">False</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="sa">f</span><span class="s2">"claim has fewer than </span><span class="si">{</span><span class="n">min_words</span><span class="si">}</span><span class="s2"> words"</span><span class="p">)</span>
         <span class="n">best</span><span class="p">,</span> <span class="n">best_share</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span> <span class="mf">0.0</span>
-        <span class="k">for</span> <span class="n">sentence</span> <span class="ow">in</span> <span class="n">_SENTENCE</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">):</span>
+        <span class="n">text</span><span class="p">,</span> <span class="n">recorded</span> <span class="o">=</span> <span class="n">_texts</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
+        <span class="c1"># for the quote that it copies, the recorded span is one unit, wrapped or not</span>
+        <span class="n">whole</span> <span class="o">=</span> <span class="n">_norm</span><span class="p">(</span><span class="n">claim</span><span class="p">)</span> <span class="o">==</span> <span class="n">_norm</span><span class="p">(</span><span class="n">recorded</span><span class="p">)</span>
+        <span class="n">spans</span> <span class="o">=</span> <span class="p">[</span><span class="n">recorded</span><span class="p">]</span> <span class="k">if</span> <span class="n">whole</span> <span class="k">else</span> <span class="n">_SENTENCE</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">recorded</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">sentence</span> <span class="ow">in</span> <span class="p">[</span><span class="o">*</span><span class="n">_SENTENCE</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">text</span><span class="p">),</span> <span class="o">*</span><span class="n">spans</span><span class="p">]:</span>
             <span class="n">share</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">words</span> <span class="o">&amp;</span> <span class="p">{</span><span class="n">w</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">_WORD</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="n">sentence</span><span class="p">)})</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span>
                 <span class="n">words</span>
             <span class="p">)</span>
@@ -858,7 +875,7 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../_autosummary/raglab.citing.html#raglab.evidence_claim_of">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">evidence_claim_of</span><span class="p">(</span><span class="n">result</span><span class="p">:</span> <span class="n">Result</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Default claim: the result's ``metadata['evidence_quote']``, if it has one."""</span>
-    <span class="n">quote</span> <span class="o">=</span> <span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">metadata</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"evidence_quote"</span><span class="p">)</span>
+    <span class="n">quote</span> <span class="o">=</span> <span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">metadata</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">EVIDENCE_QUOTE</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">quote</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">quote</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">quote</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">else</span> <span class="kc">None</span></div>
 
 
@@ -894,7 +911,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">verifier</span><span class="p">:</span> <span class="n">Verifier</span> <span class="o">=</span> <span class="n">quote_verifier</span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">claim_of</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Result</span><span class="p">],</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="n">evidence_claim_of</span><span class="p">,</span>
-    <span class="n">unsupported</span><span class="p">:</span> <span class="n">Unsupported</span> <span class="o">=</span> <span class="s2">"drop"</span><span class="p">,</span>
+    <span class="n">unsupported</span><span class="p">:</span> <span class="n">Unsupported</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">require_claim</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Sequence</span><span class="p">[</span><span class="n">Result</span><span class="p">]],</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Result</span><span class="p">]]:</span>
 <span class="w">    </span><span class="sd">"""Build a :class:`~raglab.agent.Citer` that verifies each result's claim.</span>
@@ -902,10 +919,23 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    Each result carries the verdict in ``metadata['citation']``</span>
 <span class="sd">    (``{'supported', 'claim', 'evidence_quote', 'reason'}``). ``unsupported``:</span>
 <span class="sd">    ``'drop'`` removes failing results, ``'flag'`` and ``'keep'`` leave them in</span>
-<span class="sd">    order (``'keep'`` without annotating them). A result with no claim has nothing</span>
-<span class="sd">    to verify: kept as is, or dropped when ``require_claim``. Order is preserved.</span>
+<span class="sd">    order (``'keep'`` without annotating them). By default failing results are dropped,</span>
+<span class="sd">    except where the claim is a quote that a graded evaluator recorded: that evaluator</span>
+<span class="sd">    kept the result knowing whether it found the quote, so the result is flagged (a</span>
+<span class="sd">    quote put in the place of one that was not found is flagged too).</span>
+<span class="sd">    A result carries one claim, also when several sub-tasks found it. A</span>
+<span class="sd">    result with no claim has nothing to verify: kept as is, or dropped when</span>
+<span class="sd">    ``require_claim``. Order is preserved.</span>
+
+<span class="sd">    &gt;&gt;&gt; from ir import SearchHit</span>
+<span class="sd">    &gt;&gt;&gt; recorded = {"evidence_quote": "cats bark", "evidence_text": ""}</span>
+<span class="sd">    &gt;&gt;&gt; hit = SearchHit("a", "k", 1.0, "Cats purr.", recorded)</span>
+<span class="sd">    &gt;&gt;&gt; [r.metadata["citation"]["supported"] for r in make_citer()([hit])]</span>
+<span class="sd">    [False]</span>
+<span class="sd">    &gt;&gt;&gt; make_citer(unsupported="drop")([hit])</span>
+<span class="sd">    []</span>
 <span class="sd">    """</span>
-    <span class="k">if</span> <span class="n">unsupported</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"drop"</span><span class="p">,</span> <span class="s2">"flag"</span><span class="p">,</span> <span class="s2">"keep"</span><span class="p">):</span>
+    <span class="k">if</span> <span class="n">unsupported</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="s2">"drop"</span><span class="p">,</span> <span class="s2">"flag"</span><span class="p">,</span> <span class="s2">"keep"</span><span class="p">):</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"unsupported must be drop, flag or keep, not </span><span class="si">{</span><span class="n">unsupported</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">citer</span><span class="p">(</span><span class="n">results</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Result</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Result</span><span class="p">]:</span>
@@ -920,9 +950,14 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">verdict</span> <span class="o">=</span> <span class="n">verifier</span><span class="p">(</span><span class="n">claim</span><span class="p">,</span> <span class="n">result</span><span class="p">)</span>
             <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># a verifier fails closed</span>
                 <span class="n">verdict</span> <span class="o">=</span> <span class="n">Verdict</span><span class="p">(</span><span class="kc">False</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="sa">f</span><span class="s2">"verifier error: </span><span class="si">{</span><span class="n">exc</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
-            <span class="k">if</span> <span class="ow">not</span> <span class="n">verdict</span><span class="o">.</span><span class="n">supported</span> <span class="ow">and</span> <span class="n">unsupported</span> <span class="o">==</span> <span class="s2">"drop"</span><span class="p">:</span>
+            <span class="n">metadata</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">metadata</span> <span class="ow">or</span> <span class="p">{}</span>
+            <span class="n">recorded</span> <span class="o">=</span> <span class="n">EVIDENCE_TEXT</span> <span class="ow">in</span> <span class="n">metadata</span> <span class="ow">and</span> <span class="n">claim</span> <span class="o">==</span> <span class="n">evidence_claim_of</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">recorded</span> <span class="ow">and</span> <span class="p">(</span><span class="n">span</span> <span class="o">:=</span> <span class="n">_texts</span><span class="p">(</span><span class="n">result</span><span class="p">)[</span><span class="mi">1</span><span class="p">]):</span>
+                <span class="n">recorded</span> <span class="o">=</span> <span class="n">_norm</span><span class="p">(</span><span class="n">span</span><span class="p">)</span> <span class="o">==</span> <span class="n">_norm</span><span class="p">(</span><span class="n">claim</span><span class="p">)</span>  <span class="c1"># else the quote was replaced</span>
+            <span class="n">policy</span> <span class="o">=</span> <span class="n">unsupported</span> <span class="ow">or</span> <span class="p">(</span><span class="s2">"flag"</span> <span class="k">if</span> <span class="n">recorded</span> <span class="k">else</span> <span class="s2">"drop"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">verdict</span><span class="o">.</span><span class="n">supported</span> <span class="ow">and</span> <span class="n">policy</span> <span class="o">==</span> <span class="s2">"drop"</span><span class="p">:</span>
                 <span class="k">continue</span>
-            <span class="k">if</span> <span class="ow">not</span> <span class="n">verdict</span><span class="o">.</span><span class="n">supported</span> <span class="ow">and</span> <span class="n">unsupported</span> <span class="o">==</span> <span class="s2">"keep"</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">verdict</span><span class="o">.</span><span class="n">supported</span> <span class="ow">and</span> <span class="n">policy</span> <span class="o">==</span> <span class="s2">"keep"</span><span class="p">:</span>
                 <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
                 <span class="k">continue</span>
             <span class="n">citation</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
@@ -931,9 +966,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="s2">"evidence_quote"</span><span class="p">:</span> <span class="n">verdict</span><span class="o">.</span><span class="n">evidence_quote</span><span class="p">,</span>
                 <span class="s2">"reason"</span><span class="p">:</span> <span class="n">verdict</span><span class="o">.</span><span class="n">reason</span><span class="p">,</span>
             <span class="p">}</span>
-            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-                <span class="n">replace</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">metadata</span><span class="o">=</span><span class="p">{</span><span class="o">**</span><span class="n">result</span><span class="o">.</span><span class="n">metadata</span><span class="p">,</span> <span class="s2">"citation"</span><span class="p">:</span> <span class="n">citation</span><span class="p">})</span>
-            <span class="p">)</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">replace</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">metadata</span><span class="o">=</span><span class="p">{</span><span class="o">**</span><span class="n">metadata</span><span class="p">,</span> <span class="s2">"citation"</span><span class="p">:</span> <span class="n">citation</span><span class="p">}))</span>
         <span class="k">return</span> <span class="n">out</span>
 
     <span class="k">return</span> <span class="n">citer</span></div>
