@@ -94,7 +94,17 @@ def test_a_claim_across_the_sentences_of_a_recorded_span_is_not_supported():
     hit = _hit("a", text, evidence_quote=text, evidence_text=text)
     verifier = make_overlap_verifier(min_overlap=0.8)
     assert verifier(text, hit).supported
-    assert not verifier("Aspirin causes ulcers and harms the liver", hit).supported
+    mixed = "Aspirin causes ulcers and harms the liver"
+    assert not verifier(mixed, hit).supported
+    replaced = _hit("a", text, evidence_quote=mixed, evidence_text=text)
+    assert not verifier(mixed, replaced).supported
+    assert make_citer(verifier)([replaced]) == []
+
+
+def test_a_recorded_quote_in_another_case_is_flagged_when_the_verifier_refuses_it():
+    hit = _hit("a", evidence_quote="Graph", evidence_text="graph")
+    (kept,) = make_citer(make_overlap_verifier())([hit])  # one word is too few for it
+    assert kept.metadata["citation"]["supported"] is False
 
 
 def test_a_quote_put_in_the_place_of_a_recorded_one_is_dropped_when_it_fails():

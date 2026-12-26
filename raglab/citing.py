@@ -128,7 +128,7 @@ def make_overlap_verifier(*, min_overlap: float = 0.6, min_words: int = 2) -> Ve
         best, best_share = "", 0.0
         text, recorded = _texts(result)
         # for the quote that it copies, the recorded span is one unit, wrapped or not
-        whole = claim == evidence_claim_of(result)
+        whole = _norm(claim) == _norm(recorded)
         spans = [recorded] if whole else _SENTENCE.split(recorded)
         for sentence in [*_SENTENCE.split(text), *spans]:
             share = len(words & {w.casefold() for w in _WORD.findall(sentence)}) / len(
@@ -187,7 +187,8 @@ def make_citer(
     ``'drop'`` removes failing results, ``'flag'`` and ``'keep'`` leave them in
     order (``'keep'`` without annotating them). By default failing results are dropped,
     except where the claim is a quote that a graded evaluator recorded: that evaluator
-    kept the result knowing whether it found the quote, so the result is flagged.
+    kept the result knowing whether it found the quote, so the result is flagged (a
+    quote put in the place of one that was not found is flagged too).
     A result carries one claim, also when several sub-tasks found it. A
     result with no claim has nothing to verify: kept as is, or dropped when
     ``require_claim``. Order is preserved.
