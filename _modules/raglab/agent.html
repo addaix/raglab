@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=ae23a911"></script>
+    <script src="../../_static/documentation_options.js?v=0a5b2d08"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.2.18" />
+  <meta name="docsearch:version" content="0.2.19" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1320,6 +1320,7 @@ window.runMermaid = runMermaid;</script>
                     <span class="n">found</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span>
                         <span class="n">tag_source</span><span class="p">(</span><span class="n">retriever</span><span class="p">(</span><span class="n">llq</span><span class="o">.</span><span class="n">query</span><span class="p">,</span> <span class="o">**</span><span class="nb">dict</span><span class="p">(</span><span class="n">llq</span><span class="o">.</span><span class="n">params</span><span class="p">)),</span> <span class="n">source</span><span class="p">)</span>
                     <span class="p">)</span>
+            <span class="n">kept</span> <span class="o">=</span> <span class="n">_with_todays_text</span><span class="p">(</span><span class="n">kept</span><span class="p">,</span> <span class="n">found</span><span class="p">,</span> <span class="n">from_memory</span><span class="p">)</span>
             <span class="c1"># what memory brought and this sweep finds too is a find of this run</span>
             <span class="n">from_memory</span> <span class="o">-=</span> <span class="p">{(</span><span class="n">h</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="n">h</span><span class="o">.</span><span class="n">artifact_id</span><span class="p">)</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">found</span><span class="p">}</span>
             <span class="n">seen</span> <span class="o">=</span> <span class="p">{(</span><span class="n">h</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="n">h</span><span class="o">.</span><span class="n">artifact_id</span><span class="p">)</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">kept</span><span class="p">}</span>
@@ -1372,6 +1373,39 @@ window.runMermaid = runMermaid;</script>
             <span class="s2">"search them, or pass a planner that picks the sources."</span><span class="p">,</span>
             <span class="n">stacklevel</span><span class="o">=</span><span class="n">stacklevel</span><span class="p">,</span>
         <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_with_todays_text</span><span class="p">(</span>
+    <span class="n">kept</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Result</span><span class="p">],</span>
+    <span class="n">found</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Result</span><span class="p">],</span>
+    <span class="n">from_memory</span><span class="p">:</span> <span class="n">Collection</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="nb">str</span><span class="p">]],</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Result</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""``kept``, with today's copy in the place of a remembered hit whose text changed.</span>
+
+<span class="sd">    The sweep's best copy takes the place itself, rather than compete for the rest of</span>
+<span class="sd">    the budget. A remembered text that any of the sweep's copies still has stays: an</span>
+<span class="sd">    artifact has several surfaces, and each query may find another one. A copy without</span>
+<span class="sd">    a text replaces nothing.</span>
+
+<span class="sd">    &gt;&gt;&gt; from ir import SearchHit</span>
+<span class="sd">    &gt;&gt;&gt; old, new = (SearchHit("a", "k", 0.5, text, {}, "s") for text in ("old", "new"))</span>
+<span class="sd">    &gt;&gt;&gt; [h.text for h in _with_todays_text([old], [new], {("s", "a")})]</span>
+<span class="sd">    ['new']</span>
+<span class="sd">    &gt;&gt;&gt; [h.text for h in _with_todays_text([old], [new, old], {("s", "a")})]</span>
+<span class="sd">    ['old']</span>
+<span class="sd">    """</span>
+    <span class="n">today</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="nb">list</span><span class="p">[</span><span class="n">Result</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">found</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">h</span><span class="o">.</span><span class="n">text</span> <span class="ow">and</span> <span class="p">(</span><span class="n">key</span> <span class="o">:=</span> <span class="p">(</span><span class="n">h</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="n">h</span><span class="o">.</span><span class="n">artifact_id</span><span class="p">))</span> <span class="ow">in</span> <span class="n">from_memory</span><span class="p">:</span>
+            <span class="n">today</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">h</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">current</span><span class="p">(</span><span class="n">hit</span><span class="p">:</span> <span class="n">Result</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Result</span><span class="p">:</span>
+        <span class="n">copies</span> <span class="o">=</span> <span class="n">today</span><span class="o">.</span><span class="n">get</span><span class="p">((</span><span class="n">hit</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="n">hit</span><span class="o">.</span><span class="n">artifact_id</span><span class="p">),</span> <span class="p">())</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">copies</span> <span class="ow">or</span> <span class="nb">any</span><span class="p">(</span><span class="n">copy</span><span class="o">.</span><span class="n">text</span> <span class="o">==</span> <span class="n">hit</span><span class="o">.</span><span class="n">text</span> <span class="k">for</span> <span class="n">copy</span> <span class="ow">in</span> <span class="n">copies</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">hit</span>
+        <span class="k">return</span> <span class="nb">max</span><span class="p">(</span><span class="n">copies</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">_rank_key</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="p">[</span><span class="n">current</span><span class="p">(</span><span class="n">h</span><span class="p">)</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">kept</span><span class="p">]</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_round_record</span><span class="p">(</span>

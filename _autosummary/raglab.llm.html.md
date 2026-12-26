@@ -8,7 +8,7 @@ that turn that slice into a real agent — query understanding and the back-edge
 
 - [`make_llm_formulator()`](#raglab.llm.make_llm_formulator) — query rewrite / expand / HyDE. A thin adapter
   over ir’s `ir.make_llm_formulator()` (the `formulate=` seam, ir_09 §3):
-  ir owns the lazy-`oa` rewriter and the identity fallback; raglab only
+  ir owns the rewriter (built lazily on `aix`) and the identity fallback; raglab only
   adapts the shape `str -> str | [str]` to the role contract
   `(SubTask, source) -> [LowLevelQuery]`.
 - [`make_llm_evaluator()`](#raglab.llm.make_llm_evaluator) — sufficiency + refinement. `ir.select` owns the
@@ -28,7 +28,8 @@ Two load-bearing boundaries (ir ↔ raglab), guarded here:
    and re-queries.
 
 Both builders mirror `ir.select.make_llm_selector()`: an injectable callable
-(a test double, or your own router), built lazily on `oa` only when omitted
+(a test double, or your own router), built lazily only when omitted, on `aix`
+(the formulator, through ir) or `oa` (the evaluator)
 (so `import raglab` stays offline), with a **safe fallback** — a formulator must
 never make retrieval worse than the raw query, and an evaluator must never
 fabricate an endless loop (on any failure it returns no refinement, which is the
@@ -106,7 +107,7 @@ rewritten / expanded into one or more search queries, each wrapped as a
   * **formulate** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`Sequence`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]]) – an injectable ir-style formulator (a test double, or one you
     built). When omitted it is built once via
     `ir.make_llm_formulator()` (`**make_kwargs` are forwarded —
-    e.g. `n`, `prompt`, `rewriter`); that call is offline (`oa` is
+    e.g. `n`, `prompt`, `rewriter`); that call is offline (`aix` is
     imported lazily only when the formulator is *invoked*), so
     `import raglab` stays offline.
   * **params** ([`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – per-call retriever overrides (e.g. `{"mode": "hybrid", "k": 5}`)

@@ -595,14 +595,15 @@ An [`Evaluator`](raglab.agent.html.md#raglab.agent.Evaluator) that grades every 
 * **Return type:**
   [*Evaluator*](raglab.agent.html.md#raglab.agent.Evaluator)
 
-Every candidate is judged once per goal: one judge call per (source,
-artifact) the first time it appears in a pool for that goal, its label
-remembered for later rounds, so a kept hit is not re-judged (nor lost to a
-later failing call). `Judgement.graded` is keyed by `artifact_id`; an id
-found in several sources carries its best label. A reply that does not parse
-leaves the candidate ungraded (logged); when every judge call of a round
-raises, the first error is re-raised rather than returning an empty
-round. This evaluator is for labelling a pool, not for cheap
+A candidate is judged the first time it appears in a pool for a goal, with one
+judge call, and its label is remembered for later rounds, so a kept hit is not
+re-judged (nor lost to a later failing call). A label given on a loaded body
+holds for every snippet of the artifact; with nothing to load, it holds for the
+judged snippet only, and another one is judged anew. `Judgement.graded` is
+keyed by `artifact_id`; an id found in several sources carries its best
+label. A reply that does not parse leaves the candidate ungraded (logged); when
+every judge call of a round raises, the first error is re-raised rather than
+returning an empty round. This evaluator is for labelling a pool, not for cheap
 filtering.
 
 ### raglab.make_llm_evaluator(`*`, judge=None, select_strategy='conservative', select_kwargs=None, prerank=None, prompt='A search agent is pursuing this goal:\\n\\n{goal}\\n\\nA calibrated selector reviewed the retrieved candidates and committed to the\\nresults below (it abstained if this list is empty):\\n\\n{results}\\n\\nDecide whether these results are SUFFICIENT to satisfy the goal.\\n- If they are, reply with exactly: SUFFICIENT\\n- If they are not, reply with: INSUFFICIENT\\n  then, on the next line, a single improved search query that would retrieve what\\n  is still missing. Keep it a terse search phrase — no prose, no numbering.\\n', max_result_chars=500, \*\*prompt_function_kwargs)
@@ -661,7 +662,7 @@ rewritten / expanded into one or more search queries, each wrapped as a
   * **formulate** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`Sequence`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]]) – an injectable ir-style formulator (a test double, or one you
     built). When omitted it is built once via
     `ir.make_llm_formulator()` (`**make_kwargs` are forwarded —
-    e.g. `n`, `prompt`, `rewriter`); that call is offline (`oa` is
+    e.g. `n`, `prompt`, `rewriter`); that call is offline (`aix` is
     imported lazily only when the formulator is *invoked*), so
     `import raglab` stays offline.
   * **params** ([`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – per-call retriever overrides (e.g. `{"mode": "hybrid", "k": 5}`)

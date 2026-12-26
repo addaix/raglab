@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=ae23a911"></script>
+    <script src="_static/documentation_options.js?v=0a5b2d08"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.2.18" />
+  <meta name="docsearch:version" content="0.2.19" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -450,7 +450,7 @@ agent layer.</p>
 <hr class="docutils" />
 <section id="turning-on-query-understanding-and-the-back-edge">
 <h2>Turning on query understanding and the back-edge<a class="headerlink" href="#turning-on-query-understanding-and-the-back-edge" title="Link to this heading">#</a></h2>
-<p>Inject the two LLM roles to upgrade the offline slice into a real agent. Both build their model lazily on <a class="reference external" href="https://github.com/thorwhalen/oa"><code class="docutils literal notranslate"><span class="pre">oa</span></code></a> <strong>only when invoked</strong>, so <code class="docutils literal notranslate"><span class="pre">import</span> <span class="pre">raglab</span></code> stays offline.</p>
+<p>Inject the two LLM roles to upgrade the offline slice into a real agent. Both build their model lazily, <strong>only when invoked</strong>: the formulator on <a class="reference external" href="https://github.com/addaix/aix"><code class="docutils literal notranslate"><span class="pre">aix</span></code></a> (through <code class="docutils literal notranslate"><span class="pre">ir</span></code>), the evaluator on <a class="reference external" href="https://github.com/thorwhalen/oa"><code class="docutils literal notranslate"><span class="pre">oa</span></code></a>. So <code class="docutils literal notranslate"><span class="pre">import</span> <span class="pre">raglab</span></code> stays offline.</p>
 <!-- wads-docs: skip needs registered ir corpora and an LLM key -->
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">raglab</span>
 
@@ -576,7 +576,7 @@ agent layer.</p>
 <ul class="simple">
 <li><p>the sufficiency hint), and <code class="docutils literal notranslate"><span class="pre">ir.fuse_hits</span></code> (RRF). The <code class="docutils literal notranslate"><span class="pre">Result</span></code> type and the <code class="docutils literal notranslate"><span class="pre">Retriever</span></code> contract are <strong>ir’s</strong> (single source of truth).</p></li>
 </ul>
-<p><strong>Dependency direction is one-way:</strong> <code class="docutils literal notranslate"><span class="pre">raglab</span></code> imports <code class="docutils literal notranslate"><span class="pre">ir</span></code> (and <code class="docutils literal notranslate"><span class="pre">oa</span></code> for the LLM roles, lazily); <strong><code class="docutils literal notranslate"><span class="pre">ir</span></code> never imports <code class="docutils literal notranslate"><span class="pre">raglab</span></code>.</strong> Keeping <code class="docutils literal notranslate"><span class="pre">oa</span></code> opt-in is what lets <code class="docutils literal notranslate"><span class="pre">import</span> <span class="pre">raglab</span></code> stay offline.</p>
+<p><strong>Dependency direction is one-way:</strong> <code class="docutils literal notranslate"><span class="pre">raglab</span></code> imports <code class="docutils literal notranslate"><span class="pre">ir</span></code> (and <code class="docutils literal notranslate"><span class="pre">oa</span></code> for the LLM evaluator, lazily); <strong><code class="docutils literal notranslate"><span class="pre">ir</span></code> never imports <code class="docutils literal notranslate"><span class="pre">raglab</span></code>.</strong> Keeping <code class="docutils literal notranslate"><span class="pre">oa</span></code> opt-in is what lets <code class="docutils literal notranslate"><span class="pre">import</span> <span class="pre">raglab</span></code> stay offline.</p>
 <p>What lives <strong>elsewhere:</strong> answer synthesis / generation and the Citer/Verifier (which needs a <em>generated claim</em> to verify) belong in the RAG/generation layer (<code class="docutils literal notranslate"><span class="pre">srag</span></code>), not the search agent. raglab’s deliverable is <strong>pointers + extractions</strong>, not an essay.</p>
 <p>Where it sits in the ecosystem: <strong><code class="docutils literal notranslate"><span class="pre">raglab</span></code> → <code class="docutils literal notranslate"><span class="pre">ir</span></code> → {<code class="docutils literal notranslate"><span class="pre">ef</span></code>, <code class="docutils literal notranslate"><span class="pre">vd</span></code>}</strong> — <code class="docutils literal notranslate"><span class="pre">ir</span></code> is the retrieval substrate, <code class="docutils literal notranslate"><span class="pre">ef</span></code> owns embedders/segmenters, <code class="docutils literal notranslate"><span class="pre">vd</span></code> is the vector-store facade.</p>
 </section>
@@ -604,7 +604,7 @@ agent layer.</p>
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-25 20:08 UTC from <a href="https://github.com/addaix/raglab/commit/382da61b0d65ed6003dbbe6cf949045c402118df">382da61</a> (main) · raglab 0.2.18 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-26 00:26 UTC from <a href="https://github.com/addaix/raglab/commit/bb8d0ac4f95b167cfc8e73b2ce0c380c51348ed3">bb8d0ac</a> (main) · raglab 0.2.19 · <a href="about-this-build.html">about this build</a></p>
 
                 </article>
               

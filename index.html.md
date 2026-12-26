@@ -90,7 +90,7 @@ The **loop is fixed**; every *decision* in it is an injected **role** (a plain c
 
 ## Turning on query understanding and the back-edge
 
-Inject the two LLM roles to upgrade the offline slice into a real agent. Both build their model lazily on [`oa`](https://github.com/thorwhalen/oa) **only when invoked**, so `import raglab` stays offline.
+Inject the two LLM roles to upgrade the offline slice into a real agent. Both build their model lazily, **only when invoked**: the formulator on [`aix`](https://github.com/addaix/aix) (through `ir`), the evaluator on [`oa`](https://github.com/thorwhalen/oa). So `import raglab` stays offline.
 
 ```python
 import raglab
@@ -201,7 +201,7 @@ It **consumes from `ir`** (and does not reimplement): `ir.as_retriever` (corpus 
 
 + the sufficiency hint), and `ir.fuse_hits` (RRF). The `Result` type and the `Retriever` contract are **ir’s** (single source of truth).
 
-**Dependency direction is one-way:** `raglab` imports `ir` (and `oa` for the LLM roles, lazily); **`ir` never imports `raglab`.** Keeping `oa` opt-in is what lets `import raglab` stay offline.
+**Dependency direction is one-way:** `raglab` imports `ir` (and `oa` for the LLM evaluator, lazily); **`ir` never imports `raglab`.** Keeping `oa` opt-in is what lets `import raglab` stay offline.
 
 What lives **elsewhere:** answer synthesis / generation and the Citer/Verifier (which needs a *generated claim* to verify) belong in the RAG/generation layer (`srag`), not the search agent. raglab’s deliverable is **pointers + extractions**, not an essay.
 

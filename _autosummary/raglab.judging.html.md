@@ -110,12 +110,13 @@ An [`Evaluator`](raglab.agent.html.md#raglab.agent.Evaluator) that grades every 
 * **Return type:**
   [*Evaluator*](raglab.agent.html.md#raglab.agent.Evaluator)
 
-Every candidate is judged once per goal: one judge call per (source,
-artifact) the first time it appears in a pool for that goal, its label
-remembered for later rounds, so a kept hit is not re-judged (nor lost to a
-later failing call). `Judgement.graded` is keyed by `artifact_id`; an id
-found in several sources carries its best label. A reply that does not parse
-leaves the candidate ungraded (logged); when every judge call of a round
-raises, the first error is re-raised rather than returning an empty
-round. This evaluator is for labelling a pool, not for cheap
+A candidate is judged the first time it appears in a pool for a goal, with one
+judge call, and its label is remembered for later rounds, so a kept hit is not
+re-judged (nor lost to a later failing call). A label given on a loaded body
+holds for every snippet of the artifact; with nothing to load, it holds for the
+judged snippet only, and another one is judged anew. `Judgement.graded` is
+keyed by `artifact_id`; an id found in several sources carries its best
+label. A reply that does not parse leaves the candidate ungraded (logged); when
+every judge call of a round raises, the first error is re-raised rather than
+returning an empty round. This evaluator is for labelling a pool, not for cheap
 filtering.

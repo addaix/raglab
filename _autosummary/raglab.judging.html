@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=ae23a911"></script>
+    <script src="../_static/documentation_options.js?v=0a5b2d08"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.2.18" />
+  <meta name="docsearch:version" content="0.2.19" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -537,14 +537,15 @@ prompts).</p>
 <dd class="field-even"><p><a class="reference internal" href="raglab.agent.html#raglab.agent.Evaluator" title="raglab.agent.Evaluator"><em>Evaluator</em></a></p>
 </dd>
 </dl>
-<p>Every candidate is judged once per goal: one judge call per (source,
-artifact) the first time it appears in a pool for that goal, its label
-remembered for later rounds, so a kept hit is not re-judged (nor lost to a
-later failing call). <code class="docutils literal notranslate"><span class="pre">Judgement.graded</span></code> is keyed by <code class="docutils literal notranslate"><span class="pre">artifact_id</span></code>; an id
-found in several sources carries its best label. A reply that does not parse
-leaves the candidate ungraded (logged); when every judge call of a round
-raises, the first error is re-raised rather than returning an empty
-round. This evaluator is for labelling a pool, not for cheap
+<p>A candidate is judged the first time it appears in a pool for a goal, with one
+judge call, and its label is remembered for later rounds, so a kept hit is not
+re-judged (nor lost to a later failing call). A label given on a loaded body
+holds for every snippet of the artifact; with nothing to load, it holds for the
+judged snippet only, and another one is judged anew. <code class="docutils literal notranslate"><span class="pre">Judgement.graded</span></code> is
+keyed by <code class="docutils literal notranslate"><span class="pre">artifact_id</span></code>; an id found in several sources carries its best
+label. A reply that does not parse leaves the candidate ungraded (logged); when
+every judge call of a round raises, the first error is re-raised rather than
+returning an empty round. This evaluator is for labelling a pool, not for cheap
 filtering.</p>
 </dd></dl>
 

@@ -1,4 +1,4 @@
-> built 2026-12-25 20:08 UTC from 382da61 (main) · raglab 0.2.18. Details: build_info.json
+> built 2026-12-26 00:26 UTC from bb8d0ac (main) · raglab 0.2.19. Details: build_info.json
 
 # index.html.md
 
@@ -94,7 +94,7 @@ The **loop is fixed**; every *decision* in it is an injected **role** (a plain c
 
 ## Turning on query understanding and the back-edge
 
-Inject the two LLM roles to upgrade the offline slice into a real agent. Both build their model lazily on [`oa`](https://github.com/thorwhalen/oa) **only when invoked**, so `import raglab` stays offline.
+Inject the two LLM roles to upgrade the offline slice into a real agent. Both build their model lazily, **only when invoked**: the formulator on [`aix`](https://github.com/addaix/aix) (through `ir`), the evaluator on [`oa`](https://github.com/thorwhalen/oa). So `import raglab` stays offline.
 
 ```python
 import raglab
@@ -205,7 +205,7 @@ It **consumes from `ir`** (and does not reimplement): `ir.as_retriever` (corpus 
 
 + the sufficiency hint), and `ir.fuse_hits` (RRF). The `Result` type and the `Retriever` contract are **ir’s** (single source of truth).
 
-**Dependency direction is one-way:** `raglab` imports `ir` (and `oa` for the LLM roles, lazily); **`ir` never imports `raglab`.** Keeping `oa` opt-in is what lets `import raglab` stay offline.
+**Dependency direction is one-way:** `raglab` imports `ir` (and `oa` for the LLM evaluator, lazily); **`ir` never imports `raglab`.** Keeping `oa` opt-in is what lets `import raglab` stay offline.
 
 What lives **elsewhere:** answer synthesis / generation and the Citer/Verifier (which needs a *generated claim* to verify) belong in the RAG/generation layer (`srag`), not the search agent. raglab’s deliverable is **pointers + extractions**, not an essay.
 
@@ -843,14 +843,15 @@ An [`Evaluator`](_autosummary/raglab.agent.html.md#raglab.agent.Evaluator) that 
 * **Return type:**
   [*Evaluator*](_autosummary/raglab.agent.html.md#raglab.agent.Evaluator)
 
-Every candidate is judged once per goal: one judge call per (source,
-artifact) the first time it appears in a pool for that goal, its label
-remembered for later rounds, so a kept hit is not re-judged (nor lost to a
-later failing call). `Judgement.graded` is keyed by `artifact_id`; an id
-found in several sources carries its best label. A reply that does not parse
-leaves the candidate ungraded (logged); when every judge call of a round
-raises, the first error is re-raised rather than returning an empty
-round. This evaluator is for labelling a pool, not for cheap
+A candidate is judged the first time it appears in a pool for a goal, with one
+judge call, and its label is remembered for later rounds, so a kept hit is not
+re-judged (nor lost to a later failing call). A label given on a loaded body
+holds for every snippet of the artifact; with nothing to load, it holds for the
+judged snippet only, and another one is judged anew. `Judgement.graded` is
+keyed by `artifact_id`; an id found in several sources carries its best
+label. A reply that does not parse leaves the candidate ungraded (logged); when
+every judge call of a round raises, the first error is re-raised rather than
+returning an empty round. This evaluator is for labelling a pool, not for cheap
 filtering.
 
 ### raglab.make_llm_evaluator(`*`, judge=None, select_strategy='conservative', select_kwargs=None, prerank=None, prompt='A search agent is pursuing this goal:\\n\\n{goal}\\n\\nA calibrated selector reviewed the retrieved candidates and committed to the\\nresults below (it abstained if this list is empty):\\n\\n{results}\\n\\nDecide whether these results are SUFFICIENT to satisfy the goal.\\n- If they are, reply with exactly: SUFFICIENT\\n- If they are not, reply with: INSUFFICIENT\\n  then, on the next line, a single improved search query that would retrieve what\\n  is still missing. Keep it a terse search phrase — no prose, no numbering.\\n', max_result_chars=500, \*\*prompt_function_kwargs)
@@ -909,7 +910,7 @@ rewritten / expanded into one or more search queries, each wrapped as a
   * **formulate** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`Sequence`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]]) – an injectable ir-style formulator (a test double, or one you
     built). When omitted it is built once via
     `ir.make_llm_formulator()` (`**make_kwargs` are forwarded —
-    e.g. `n`, `prompt`, `rewriter`); that call is offline (`oa` is
+    e.g. `n`, `prompt`, `rewriter`); that call is offline (`aix` is
     imported lazily only when the formulator is *invoked*), so
     `import raglab` stays offline.
   * **params** ([`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – per-call retriever overrides (e.g. `{"mode": "hybrid", "k": 5}`)
@@ -1955,14 +1956,15 @@ An [`Evaluator`](_autosummary/raglab.agent.html.md#raglab.agent.Evaluator) that 
 * **Return type:**
   [*Evaluator*](_autosummary/raglab.agent.html.md#raglab.agent.Evaluator)
 
-Every candidate is judged once per goal: one judge call per (source,
-artifact) the first time it appears in a pool for that goal, its label
-remembered for later rounds, so a kept hit is not re-judged (nor lost to a
-later failing call). `Judgement.graded` is keyed by `artifact_id`; an id
-found in several sources carries its best label. A reply that does not parse
-leaves the candidate ungraded (logged); when every judge call of a round
-raises, the first error is re-raised rather than returning an empty
-round. This evaluator is for labelling a pool, not for cheap
+A candidate is judged the first time it appears in a pool for a goal, with one
+judge call, and its label is remembered for later rounds, so a kept hit is not
+re-judged (nor lost to a later failing call). A label given on a loaded body
+holds for every snippet of the artifact; with nothing to load, it holds for the
+judged snippet only, and another one is judged anew. `Judgement.graded` is
+keyed by `artifact_id`; an id found in several sources carries its best
+label. A reply that does not parse leaves the candidate ungraded (logged); when
+every judge call of a round raises, the first error is re-raised rather than
+returning an empty round. This evaluator is for labelling a pool, not for cheap
 filtering.
 
 
@@ -1978,7 +1980,7 @@ that turn that slice into a real agent — query understanding and the back-edge
 
 - [`make_llm_formulator()`](_autosummary/raglab.llm.html.md#raglab.llm.make_llm_formulator) — query rewrite / expand / HyDE. A thin adapter
   over ir’s `ir.make_llm_formulator()` (the `formulate=` seam, ir_09 §3):
-  ir owns the lazy-`oa` rewriter and the identity fallback; raglab only
+  ir owns the rewriter (built lazily on `aix`) and the identity fallback; raglab only
   adapts the shape `str -> str | [str]` to the role contract
   `(SubTask, source) -> [LowLevelQuery]`.
 - [`make_llm_evaluator()`](_autosummary/raglab.llm.html.md#raglab.llm.make_llm_evaluator) — sufficiency + refinement. `ir.select` owns the
@@ -1998,7 +2000,8 @@ Two load-bearing boundaries (ir ↔ raglab), guarded here:
    and re-queries.
 
 Both builders mirror `ir.select.make_llm_selector()`: an injectable callable
-(a test double, or your own router), built lazily on `oa` only when omitted
+(a test double, or your own router), built lazily only when omitted, on `aix`
+(the formulator, through ir) or `oa` (the evaluator)
 (so `import raglab` stays offline), with a **safe fallback** — a formulator must
 never make retrieval worse than the raw query, and an evaluator must never
 fabricate an endless loop (on any failure it returns no refinement, which is the
@@ -2076,7 +2079,7 @@ rewritten / expanded into one or more search queries, each wrapped as a
   * **formulate** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`Sequence`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]]) – an injectable ir-style formulator (a test double, or one you
     built). When omitted it is built once via
     `ir.make_llm_formulator()` (`**make_kwargs` are forwarded —
-    e.g. `n`, `prompt`, `rewriter`); that call is offline (`oa` is
+    e.g. `n`, `prompt`, `rewriter`); that call is offline (`aix` is
     imported lazily only when the formulator is *invoked*), so
     `import raglab` stays offline.
   * **params** ([`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – per-call retriever overrides (e.g. `{"mode": "hybrid", "k": 5}`)
@@ -2575,18 +2578,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-25 20:08 UTC** from commit 382da61 on branch main, for **raglab 0.2.18** (from pyproject.toml).
+This documentation was built on **2026-12-26 00:26 UTC** from commit bb8d0ac on branch main, for **raglab 0.2.19** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.2.18) is behind the latest release on PyPI (0.2.19): `pip install raglab` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 382da61b0d65ed6003dbbe6cf949045c402118df |
+| Commit              | bb8d0ac4f95b167cfc8e73b2ce0c380c51348ed3 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -2597,9 +2598,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/raglab                                                                 |
-| Run          | 51841090983                                                                   |
+| Run          | 51870566400                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 382da61b0d65ed6003dbbe6cf949045c402118df (in the history of the built commit) |
+| Event commit | bb8d0ac4f95b167cfc8e73b2ce0c380c51348ed3 (in the history of the built commit) |
 
 ## Tools
 
@@ -2624,13 +2625,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.2.19, newer than the documented version (0.2.18).
+Latest release: 0.2.19, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/raglab && cd raglab
-git checkout 382da61b0d65ed6003dbbe6cf949045c402118df
+git checkout bb8d0ac4f95b167cfc8e73b2ce0c380c51348ed3
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

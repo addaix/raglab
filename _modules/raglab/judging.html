@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=ae23a911"></script>
+    <script src="../../_static/documentation_options.js?v=0a5b2d08"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.2.18" />
+  <meta name="docsearch:version" content="0.2.19" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -892,15 +892,15 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_contents</span><span class="p">(</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_bodies</span><span class="p">(</span>
     <span class="n">hits</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Result</span><span class="p">],</span> <span class="n">level</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">disclose_kwargs</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""Each hit's disclosed content at ``level``, its snippet when nothing loads."""</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Each hit's disclosed content at ``level``, None when nothing loads."""</span>
     <span class="n">selection</span> <span class="o">=</span> <span class="n">ir</span><span class="o">.</span><span class="n">Selection</span><span class="p">(</span>
         <span class="n">selected</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">hits</span><span class="p">),</span> <span class="n">candidates</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">hits</span><span class="p">),</span> <span class="n">abstained</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="s2">"graded"</span>
     <span class="p">)</span>
     <span class="n">disclosed</span> <span class="o">=</span> <span class="n">ir</span><span class="o">.</span><span class="n">disclose</span><span class="p">(</span><span class="n">selection</span><span class="p">,</span> <span class="n">level</span><span class="o">=</span><span class="n">level</span><span class="p">,</span> <span class="o">**</span><span class="nb">dict</span><span class="p">(</span><span class="n">disclose_kwargs</span><span class="p">))</span>
-    <span class="k">return</span> <span class="p">[</span><span class="n">d</span><span class="o">.</span><span class="n">body</span> <span class="ow">or</span> <span class="n">h</span><span class="o">.</span><span class="n">text</span> <span class="k">for</span> <span class="n">h</span><span class="p">,</span> <span class="n">d</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">hits</span><span class="p">,</span> <span class="n">disclosed</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">)]</span>
+    <span class="k">return</span> <span class="p">[</span><span class="n">d</span><span class="o">.</span><span class="n">body</span> <span class="ow">or</span> <span class="kc">None</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">disclosed</span><span class="p">]</span>
 
 
 <div class="viewcode-block" id="make_graded_rubric_evaluator">
@@ -943,14 +943,15 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        rng: the source of the per-call level order (seed it for reproducible</span>
 <span class="sd">            prompts).</span>
 
-<span class="sd">    Every candidate is judged once per goal: one judge call per (source,</span>
-<span class="sd">    artifact) the first time it appears in a pool for that goal, its label</span>
-<span class="sd">    remembered for later rounds, so a kept hit is not re-judged (nor lost to a</span>
-<span class="sd">    later failing call). ``Judgement.graded`` is keyed by ``artifact_id``; an id</span>
-<span class="sd">    found in several sources carries its best label. A reply that does not parse</span>
-<span class="sd">    leaves the candidate ungraded (logged); when every judge call of a round</span>
-<span class="sd">    raises, the first error is re-raised rather than returning an empty</span>
-<span class="sd">    round. This evaluator is for labelling a pool, not for cheap</span>
+<span class="sd">    A candidate is judged the first time it appears in a pool for a goal, with one</span>
+<span class="sd">    judge call, and its label is remembered for later rounds, so a kept hit is not</span>
+<span class="sd">    re-judged (nor lost to a later failing call). A label given on a loaded body</span>
+<span class="sd">    holds for every snippet of the artifact; with nothing to load, it holds for the</span>
+<span class="sd">    judged snippet only, and another one is judged anew. ``Judgement.graded`` is</span>
+<span class="sd">    keyed by ``artifact_id``; an id found in several sources carries its best</span>
+<span class="sd">    label. A reply that does not parse leaves the candidate ungraded (logged); when</span>
+<span class="sd">    every judge call of a round raises, the first error is re-raised rather than</span>
+<span class="sd">    returning an empty round. This evaluator is for labelling a pool, not for cheap</span>
 <span class="sd">    filtering.</span>
 <span class="sd">    """</span>
     <span class="n">levels</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">levels</span><span class="p">)</span>
@@ -964,7 +965,15 @@ window.runMermaid = runMermaid;</script>
     <span class="n">rng</span> <span class="o">=</span> <span class="n">rng</span> <span class="k">if</span> <span class="n">rng</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">random</span><span class="o">.</span><span class="n">Random</span><span class="p">()</span>
     <span class="n">disclose_kwargs</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">disclose_kwargs</span> <span class="ow">or</span> <span class="p">{})</span>
     <span class="n">state</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">GradedJudge</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-    <span class="n">memo</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="n">GradedLabel</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="c1"># the last part of a key is the snippet that was judged, None for a loaded body</span>
+    <span class="n">memo</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">],</span> <span class="n">GradedLabel</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">label_of</span><span class="p">(</span><span class="n">task</span><span class="p">:</span> <span class="n">SubTask</span><span class="p">,</span> <span class="n">hit</span><span class="p">:</span> <span class="n">Result</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">GradedLabel</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">judged_on</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">hit</span><span class="o">.</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">):</span>
+            <span class="n">label</span> <span class="o">=</span> <span class="n">memo</span><span class="o">.</span><span class="n">get</span><span class="p">((</span><span class="n">task</span><span class="o">.</span><span class="n">goal</span><span class="p">,</span> <span class="n">hit</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="n">hit</span><span class="o">.</span><span class="n">artifact_id</span><span class="p">,</span> <span class="n">judged_on</span><span class="p">))</span>
+            <span class="k">if</span> <span class="n">label</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">return</span> <span class="n">label</span>
+        <span class="k">return</span> <span class="kc">None</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">ask</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="nb">str</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">judge</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -975,11 +984,12 @@ window.runMermaid = runMermaid;</script>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">evaluator</span><span class="p">(</span><span class="n">task</span><span class="p">:</span> <span class="n">SubTask</span><span class="p">,</span> <span class="n">results</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Result</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Judgement</span><span class="p">:</span>
         <span class="n">hits</span> <span class="o">=</span> <span class="n">best_per_artifact</span><span class="p">(</span><span class="n">results</span><span class="p">)</span>
-        <span class="n">todo</span> <span class="o">=</span> <span class="p">[</span><span class="n">h</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">hits</span> <span class="k">if</span> <span class="p">(</span><span class="n">task</span><span class="o">.</span><span class="n">goal</span><span class="p">,</span> <span class="n">h</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="n">h</span><span class="o">.</span><span class="n">artifact_id</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">memo</span><span class="p">]</span>
-        <span class="n">contents</span> <span class="o">=</span> <span class="n">_contents</span><span class="p">(</span><span class="n">todo</span><span class="p">,</span> <span class="n">disclose_level</span><span class="p">,</span> <span class="n">disclose_kwargs</span><span class="p">)</span> <span class="k">if</span> <span class="n">todo</span> <span class="k">else</span> <span class="p">[]</span>
+        <span class="n">todo</span> <span class="o">=</span> <span class="p">[</span><span class="n">h</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">hits</span> <span class="k">if</span> <span class="n">label_of</span><span class="p">(</span><span class="n">task</span><span class="p">,</span> <span class="n">h</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">]</span>
+        <span class="n">bodies</span> <span class="o">=</span> <span class="n">_bodies</span><span class="p">(</span><span class="n">todo</span><span class="p">,</span> <span class="n">disclose_level</span><span class="p">,</span> <span class="n">disclose_kwargs</span><span class="p">)</span> <span class="k">if</span> <span class="n">todo</span> <span class="k">else</span> <span class="p">[]</span>
         <span class="n">errors</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="ne">Exception</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-        <span class="k">for</span> <span class="n">hit</span><span class="p">,</span> <span class="n">content</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">todo</span><span class="p">,</span> <span class="n">contents</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
-            <span class="n">content</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">content</span><span class="p">)[:</span><span class="n">max_content_chars</span><span class="p">]</span>
+        <span class="k">for</span> <span class="n">hit</span><span class="p">,</span> <span class="n">body</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">todo</span><span class="p">,</span> <span class="n">bodies</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+            <span class="n">judged_on</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">body</span> <span class="k">else</span> <span class="n">hit</span><span class="o">.</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span>
+            <span class="n">content</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">body</span> <span class="ow">or</span> <span class="n">hit</span><span class="o">.</span><span class="n">text</span><span class="p">)[:</span><span class="n">max_content_chars</span><span class="p">]</span>
             <span class="n">shown</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">levels</span><span class="p">)</span>
             <span class="n">rng</span><span class="o">.</span><span class="n">shuffle</span><span class="p">(</span><span class="n">shown</span><span class="p">)</span>
             <span class="k">try</span><span class="p">:</span>
@@ -999,7 +1009,7 @@ window.runMermaid = runMermaid;</script>
             <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">,</span> <span class="ne">AttributeError</span><span class="p">)</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
                 <span class="n">_log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"unusable judge reply on </span><span class="si">%s</span><span class="s2">: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">hit</span><span class="o">.</span><span class="n">artifact_id</span><span class="p">,</span> <span class="n">error</span><span class="p">)</span>
                 <span class="k">continue</span>  <span class="c1"># left ungraded: never guess a level</span>
-            <span class="n">memo</span><span class="p">[(</span><span class="n">task</span><span class="o">.</span><span class="n">goal</span><span class="p">,</span> <span class="n">hit</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="n">hit</span><span class="o">.</span><span class="n">artifact_id</span><span class="p">)]</span> <span class="o">=</span> <span class="n">apply_gates</span><span class="p">(</span>
+            <span class="n">memo</span><span class="p">[(</span><span class="n">task</span><span class="o">.</span><span class="n">goal</span><span class="p">,</span> <span class="n">hit</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="n">hit</span><span class="o">.</span><span class="n">artifact_id</span><span class="p">,</span> <span class="n">judged_on</span><span class="p">)]</span> <span class="o">=</span> <span class="n">apply_gates</span><span class="p">(</span>
                 <span class="n">proposed</span><span class="p">,</span>
                 <span class="n">content</span><span class="p">,</span>
                 <span class="n">levels</span><span class="o">=</span><span class="n">levels</span><span class="p">,</span>
@@ -1011,9 +1021,9 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="n">todo</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">errors</span><span class="p">)</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="n">todo</span><span class="p">):</span>
             <span class="k">raise</span> <span class="n">errors</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
         <span class="n">labels</span> <span class="o">=</span> <span class="p">{</span>
-            <span class="p">(</span><span class="n">h</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="n">h</span><span class="o">.</span><span class="n">artifact_id</span><span class="p">):</span> <span class="n">memo</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
+            <span class="p">(</span><span class="n">h</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="n">h</span><span class="o">.</span><span class="n">artifact_id</span><span class="p">):</span> <span class="n">label</span>
             <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">hits</span>
-            <span class="k">if</span> <span class="p">(</span><span class="n">key</span> <span class="o">:=</span> <span class="p">(</span><span class="n">task</span><span class="o">.</span><span class="n">goal</span><span class="p">,</span> <span class="n">h</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="n">h</span><span class="o">.</span><span class="n">artifact_id</span><span class="p">))</span> <span class="ow">in</span> <span class="n">memo</span>
+            <span class="k">if</span> <span class="p">(</span><span class="n">label</span> <span class="o">:=</span> <span class="n">label_of</span><span class="p">(</span><span class="n">task</span><span class="p">,</span> <span class="n">h</span><span class="p">))</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
         <span class="p">}</span>
         <span class="n">graded</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">GradedLabel</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="k">for</span> <span class="p">(</span><span class="n">_</span><span class="p">,</span> <span class="n">aid</span><span class="p">),</span> <span class="n">label</span> <span class="ow">in</span> <span class="n">labels</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>

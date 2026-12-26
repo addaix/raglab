@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=ae23a911"></script>
+    <script src="../_static/documentation_options.js?v=0a5b2d08"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.2.18" />
+  <meta name="docsearch:version" content="0.2.19" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -405,7 +405,7 @@ that turn that slice into a real agent — query understanding and the back-edge
 <ul class="simple">
 <li><p><a class="reference internal" href="#raglab.llm.make_llm_formulator" title="raglab.llm.make_llm_formulator"><code class="xref py py-func docutils literal notranslate"><span class="pre">make_llm_formulator()</span></code></a> — query rewrite / expand / HyDE. A thin adapter
 over ir’s <code class="xref py py-func docutils literal notranslate"><span class="pre">ir.make_llm_formulator()</span></code> (the <code class="docutils literal notranslate"><span class="pre">formulate=</span></code> seam, ir_09 §3):
-ir owns the lazy-<code class="xref py py-mod docutils literal notranslate"><span class="pre">oa</span></code> rewriter and the identity fallback; raglab only
+ir owns the rewriter (built lazily on <code class="xref py py-mod docutils literal notranslate"><span class="pre">aix</span></code>) and the identity fallback; raglab only
 adapts the shape <code class="docutils literal notranslate"><span class="pre">str</span> <span class="pre">-&gt;</span> <span class="pre">str</span> <span class="pre">|</span> <span class="pre">[str]</span></code> to the role contract
 <code class="docutils literal notranslate"><span class="pre">(SubTask,</span> <span class="pre">source)</span> <span class="pre">-&gt;</span> <span class="pre">[LowLevelQuery]</span></code>.</p></li>
 <li><p><a class="reference internal" href="#raglab.llm.make_llm_evaluator" title="raglab.llm.make_llm_evaluator"><code class="xref py py-func docutils literal notranslate"><span class="pre">make_llm_evaluator()</span></code></a> — sufficiency + refinement. <code class="docutils literal notranslate"><span class="pre">ir.select</span></code> owns the
@@ -425,7 +425,8 @@ Planner’s job. <a class="reference internal" href="#raglab.llm.make_llm_formul
 and re-queries.</p></li>
 </ol>
 <p>Both builders mirror <code class="xref py py-func docutils literal notranslate"><span class="pre">ir.select.make_llm_selector()</span></code>: an injectable callable
-(a test double, or your own router), built lazily on <code class="xref py py-mod docutils literal notranslate"><span class="pre">oa</span></code> only when omitted
+(a test double, or your own router), built lazily only when omitted, on <code class="xref py py-mod docutils literal notranslate"><span class="pre">aix</span></code>
+(the formulator, through ir) or <code class="xref py py-mod docutils literal notranslate"><span class="pre">oa</span></code> (the evaluator)
 (so <code class="docutils literal notranslate"><span class="pre">import</span> <span class="pre">raglab</span></code> stays offline), with a <strong>safe fallback</strong> — a formulator must
 never make retrieval worse than the raw query, and an evaluator must never
 fabricate an endless loop (on any failure it returns no refinement, which is the
@@ -520,7 +521,7 @@ rewritten / expanded into one or more search queries, each wrapped as a
 <li><p><strong>formulate</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Callable" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Callable</span></code></a>[[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>], <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a> | <a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Sequence</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]]]</span>) – an injectable ir-style formulator (a test double, or one you
 built). When omitted it is built once via
 <code class="xref py py-func docutils literal notranslate"><span class="pre">ir.make_llm_formulator()</span></code> (<code class="docutils literal notranslate"><span class="pre">**make_kwargs</span></code> are forwarded —
-e.g. <code class="docutils literal notranslate"><span class="pre">n</span></code>, <code class="docutils literal notranslate"><span class="pre">prompt</span></code>, <code class="docutils literal notranslate"><span class="pre">rewriter</span></code>); that call is offline (<code class="docutils literal notranslate"><span class="pre">oa</span></code> is
+e.g. <code class="docutils literal notranslate"><span class="pre">n</span></code>, <code class="docutils literal notranslate"><span class="pre">prompt</span></code>, <code class="docutils literal notranslate"><span class="pre">rewriter</span></code>); that call is offline (<code class="docutils literal notranslate"><span class="pre">aix</span></code> is
 imported lazily only when the formulator is <em>invoked</em>), so
 <code class="docutils literal notranslate"><span class="pre">import</span> <span class="pre">raglab</span></code> stays offline.</p></li>
 <li><p><strong>params</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Mapping</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></a>] | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span>) – per-call retriever overrides (e.g. <code class="docutils literal notranslate"><span class="pre">{&quot;mode&quot;:</span> <span class="pre">&quot;hybrid&quot;,</span> <span class="pre">&quot;k&quot;:</span> <span class="pre">5}</span></code>)
