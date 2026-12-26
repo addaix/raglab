@@ -3,13 +3,15 @@
 A :class:`~raglab.agent.Citer` receives the final ranked results and returns them.
 Verification needs a *claim* (what the result is being used for); the agent has no
 generated text, so the claim comes from an injected ``claim_of`` (by default the
-``evidence_quote`` a graded evaluator recorded, see :mod:`raglab.judging`). The
+``evidence_quote`` a graded evaluator recorded, see :mod:`raglab.judging`). That quote
+comes from the content the judge read, of which the result's text may be a snippet: the
+evaluator records the span it copies too (``evidence_text``), and both are read here. The
 judgement itself is an injected :data:`Verifier` ``(claim, result) -> Verdict``.
 
 Two deterministic verifiers ship, needing no model and no dependency:
 
 - :func:`quote_verifier`: the claim is a quote; supported iff it occurs verbatim
-  (whitespace and case insensitive) in the result's text;
+  (whitespace and case insensitive) in the result's text, or in its ``evidence_text``;
 - :func:`make_overlap_verifier`: supported iff enough of the claim's words occur in
   one sentence of the text (a lexical check, strictly weaker than an NLI model,
   which can be injected at the same seam).
@@ -40,6 +42,11 @@ from dataclasses import dataclass, replace
 from typing import Any, Literal
 
 from .agent import Result
+
+#: The metadata a graded evaluator records on a result: the quote its judge gave, and the
+#: span of the judged content that the quote copies (empty when it is not in there).
+EVIDENCE_QUOTE = "evidence_quote"
+EVIDENCE_TEXT = "evidence_text"
 
 __all__ = [
     "Verdict",
@@ -91,12 +98,18 @@ _WORD = re.compile(r"\w+", re.UNICODE)
 _SENTENCE = re.compile(r"(?<=[.!?])\s+|\n+")
 
 
+def _texts(result: Result) -> tuple[str, ...]:
+    """What a result can support a claim with: its text, and the evidence recorded on it."""
+    recorded = (result.metadata or {}).get(EVIDENCE_TEXT)
+    return (result.text or "", recorded if isinstance(recorded, str) else "")
+
+
 def quote_verifier(claim: str, result: Result, *, min_chars: int = 3) -> Verdict:
-    """Supported iff *claim* occurs verbatim in the result's text (normalised)."""
+    """Supported iff *claim* occurs verbatim (normalised) in the result's text or evidence."""
     needle = _norm(claim)
     if len(needle) < min_chars:
         return Verdict(False, reason=f"claim shorter than {min_chars} characters")
-    if needle in _norm(result.text or ""):
+    if any(needle in _norm(text) for text in _texts(result)):
         return Verdict(True, evidence_quote=claim.strip())
     return Verdict(False, reason="quote not found in the result's text")
 
@@ -113,7 +126,8 @@ def make_overlap_verifier(*, min_overlap: float = 0.6, min_words: int = 2) -> Ve
         if len(words) < min_words:
             return Verdict(False, reason=f"claim has fewer than {min_words} words")
         best, best_share = "", 0.0
-        for sentence in _SENTENCE.split(result.text or ""):
+        sentences = (s for text in _texts(result) for s in _SENTENCE.split(text))
+        for sentence in sentences:
             share = len(words & {w.casefold() for w in _WORD.findall(sentence)}) / len(
                 words
             )
@@ -130,7 +144,7 @@ def make_overlap_verifier(*, min_overlap: float = 0.6, min_words: int = 2) -> Ve
 
 def evidence_claim_of(result: Result) -> str | None:
     """Default claim: the result's ``metadata['evidence_quote']``, if it has one."""
-    quote = (result.metadata or {}).get("evidence_quote")
+    quote = (result.metadata or {}).get(EVIDENCE_QUOTE)
     return quote if isinstance(quote, str) and quote.strip() else None
 
 
@@ -160,7 +174,7 @@ def make_citer(
     verifier: Verifier = quote_verifier,
     *,
     claim_of: Callable[[Result], str | None] = evidence_claim_of,
-    unsupported: Unsupported = "drop",
+    unsupported: Unsupported | None = None,
     require_claim: bool = False,
 ) -> Callable[[Sequence[Result]], Sequence[Result]]:
     """Build a :class:`~raglab.agent.Citer` that verifies each result's claim.
@@ -168,10 +182,21 @@ def make_citer(
     Each result carries the verdict in ``metadata['citation']``
     (``{'supported', 'claim', 'evidence_quote', 'reason'}``). ``unsupported``:
     ``'drop'`` removes failing results, ``'flag'`` and ``'keep'`` leave them in
-    order (``'keep'`` without annotating them). A result with no claim has nothing
-    to verify: kept as is, or dropped when ``require_claim``. Order is preserved.
+    order (``'keep'`` without annotating them). By default failing results are dropped,
+    except where the claim is a quote that a graded evaluator recorded: that evaluator
+    kept the result knowing whether it found the quote, so the result is flagged. A
+    result with no claim has nothing to verify: kept as is, or dropped when
+    ``require_claim``. Order is preserved.
+
+    >>> from ir import SearchHit
+    >>> recorded = {"evidence_quote": "cats bark", "evidence_text": ""}
+    >>> hit = SearchHit("a", "k", 1.0, "Cats purr.", recorded)
+    >>> [r.metadata["citation"]["supported"] for r in make_citer()([hit])]
+    [False]
+    >>> make_citer(unsupported="drop")([hit])
+    []
     """
-    if unsupported not in ("drop", "flag", "keep"):
+    if unsupported not in (None, "drop", "flag", "keep"):
         raise ValueError(f"unsupported must be drop, flag or keep, not {unsupported!r}")
 
     def citer(results: Sequence[Result]) -> Sequence[Result]:
@@ -186,9 +211,12 @@ def make_citer(
                 verdict = verifier(claim, result)
             except Exception as exc:  # a verifier fails closed
                 verdict = Verdict(False, reason=f"verifier error: {exc!r}")
-            if not verdict.supported and unsupported == "drop":
+            metadata = result.metadata or {}
+            recorded = EVIDENCE_TEXT in metadata and claim == evidence_claim_of(result)
+            policy = unsupported or ("flag" if recorded else "drop")
+            if not verdict.supported and policy == "drop":
                 continue
-            if not verdict.supported and unsupported == "keep":
+            if not verdict.supported and policy == "keep":
                 out.append(result)
                 continue
             citation: dict[str, Any] = {
@@ -197,9 +225,7 @@ def make_citer(
                 "evidence_quote": verdict.evidence_quote,
                 "reason": verdict.reason,
             }
-            out.append(
-                replace(result, metadata={**result.metadata, "citation": citation})
-            )
+            out.append(replace(result, metadata={**metadata, "citation": citation}))
         return out
 
     return citer
