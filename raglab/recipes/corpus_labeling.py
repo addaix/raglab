@@ -160,14 +160,13 @@ def label_corpus(
 
     if budget is None:
         budget = Budget(max_results_per_task=sys.maxsize)
-    held_back: list[str] = []  # by the budget, in the round that is about to be judged
+    found: list[str] = []  # in the round that is about to be judged, before the budget
     not_judged: dict[str, set[str]] = {name: set() for name in goals}
+    offered: dict[str, set[str]] = {name: set() for name in goals}
 
     def pool_cap(results: Sequence[Result], limit: int) -> list[Result]:
-        capped = rank_fair_cap(results, limit)
-        in_pool = {h.artifact_id for h in capped}
-        held_back[:] = [h.artifact_id for h in results if h.artifact_id not in in_pool]
-        return capped
+        found[:] = [h.artifact_id for h in results]
+        return rank_fair_cap(results, limit)
 
     def refine(task: SubTask, name: str) -> SubTask | None:
         if (
@@ -189,8 +188,9 @@ def label_corpus(
     def evaluator(task: SubTask, results: list[Result]) -> Judgement:
         name = facet_of[task.goal]
         rounds[name] += 1
-        not_judged[name].update(held_back)
-        not_judged[name].difference_update(h.artifact_id for h in results)
+        not_judged[name].update(found)
+        offered[name].update(h.artifact_id for h in results)
+        not_judged[name] -= offered[name]
         judged = graded_evaluator(_as_facet_goal(task, goals[name]), results)
         for aid, label in judged.graded.items():
             label = replace(label, facet=name)

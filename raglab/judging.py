@@ -40,7 +40,7 @@ import ir
 from ir.base import best_per_artifact
 
 from .agent import Evaluator, GradedLabel, Judgement, Result, SubTask
-from .citing import EVIDENCE_QUOTE, EVIDENCE_TEXT
+from .citing import EVIDENCE_QUOTE, EVIDENCE_TEXT, evidence_claim_of
 
 __all__ = [
     "DEFAULT_LEVELS",
@@ -159,7 +159,7 @@ def apply_gates(
     rank = levels.index(proposed.level)
     if calibration_offset:
         rank = min(max(math.floor(rank + calibration_offset + 0.5), 0), len(levels) - 1)
-    quote = " ".join(proposed.evidence_quote.split())
+    quote = " ".join(proposed.evidence_quote.split()).casefold()
     quoted = len(quote) >= min_quote_chars and bool(_find_quote(quote, content))
     if rank < cap and (
         not proposed.is_supported or (require_evidence_quote and not quoted)
@@ -225,9 +225,12 @@ def _with_evidence(hit: Result, judged: _Judged) -> Result:
     """``hit`` with the judge's quote in its metadata, as :mod:`raglab.citing` reads it.
 
     What an earlier evaluation recorded is replaced, or removed when this one has no
-    quote. A quote that no evaluator recorded (without a text) is the caller's: it stays.
+    quote. A quote that no evaluator recorded (it has no text beside it) is the caller's
+    claim: it stays, and the judge's is not recorded.
     """
     metadata = dict(hit.metadata or {})
+    if EVIDENCE_TEXT not in metadata and evidence_claim_of(hit):
+        return hit
     if EVIDENCE_TEXT in metadata:
         del metadata[EVIDENCE_TEXT]
         metadata.pop(EVIDENCE_QUOTE, None)

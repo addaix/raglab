@@ -78,6 +78,23 @@ def test_the_overlap_verifier_reads_the_recorded_text_too():
     assert found["graphy"]["supported"] is True
 
 
+@pytest.mark.parametrize(
+    "copied", ["nodes edges and traversals of large graphs", "Graphy. Nodes, edges"]
+)
+def test_the_overlap_verifier_reads_a_recorded_span_as_one_unit(copied):
+    quote = copied.replace("nodes edges", "Nodes, edges")
+    found = _citations(
+        _agent(_judge(graphy=quote), make_citer(make_overlap_verifier(min_overlap=0.9)))("q")
+    )
+    assert found["graphy"]["supported"] is True
+
+
+def test_another_claim_on_a_judged_result_is_dropped_when_it_fails():
+    judge = _judge(graphy="edges and traversals")
+    citer = make_citer(claim_of=lambda result: "a claim of my own")
+    assert _agent(judge, citer)("q") == []
+
+
 def test_the_recorded_text_is_the_span_of_the_content():
     judge = _judge(graphy="nodes, edges and traversals", charts="a cat")
     evaluator = make_graded_rubric_evaluator(
@@ -99,12 +116,22 @@ def test_an_evaluation_replaces_what_an_earlier_one_recorded():
     assert kept == HITS[0]
 
 
-def test_a_quote_that_the_caller_put_on_a_hit_stays():
+@pytest.mark.parametrize("quotes", [{}, {"graphy": "edges and traversals"}])
+def test_a_quote_that_the_caller_put_on_a_hit_stays(quotes):
     mine = _hit("graphy", evidence_quote="my own claim")
     evaluator = make_graded_rubric_evaluator(
-        judge=_judge(), require_evidence_quote=False, **STORE
+        judge=_judge(**quotes), require_evidence_quote=False, **STORE
     )
-    assert evaluator(TASK, [mine]).relevant == [mine]
+    kept = evaluator(TASK, [mine]).relevant
+    assert kept == [mine]
+    assert make_citer()(kept) == []  # it is the caller's claim that is checked
+
+
+def test_the_gate_measures_a_quote_without_its_case():
+    from raglab import GradedLabel, apply_gates
+
+    label = GradedLabel("core", True, True, True, "Straße1")  # 8 characters as "strasse1"
+    assert apply_gates(label, "Die Straße1.", min_quote_chars=8).level == "core"
 
 
 @pytest.mark.parametrize(
@@ -160,11 +187,11 @@ def test_label_corpus_counts_what_a_budget_holds_back(recwarn):
     assert len(warned) == 1 and "f: 80" in warned[0]
 
 
-def test_a_candidate_judged_in_a_later_round_is_not_counted(recwarn):
+def _label_two_rounds(recwarn, *rounds, limit):
     from raglab.recipes import label_corpus
 
     def retriever(query, **kw):
-        ids = ["a", "b"] if query == "f" else ["b"]
+        ids = rounds[0] if query == "f" else rounds[1]
         return [SearchHit(i, "k", 1.0 - n / 10, "text", {}) for n, i in enumerate(ids)]
 
     def judge(**kw):
@@ -172,7 +199,21 @@ def test_a_candidate_judged_in_a_later_round_is_not_counted(recwarn):
 
     result = label_corpus(
         None, facets=["f"], retriever=retriever, judge=judge,
-        reformulate=lambda goal, labels: "again", budget=Budget(max_results_per_task=1),
+        reformulate=lambda goal, labels: "again",
+        budget=Budget(max_results_per_task=limit, max_rounds=2),
     )
-    assert set(result.labels) == {"a", "b"}
-    assert not [w for w in recwarn if "not judged" in str(w.message)]
+    warned = [str(w.message) for w in recwarn if "not judged" in str(w.message)]
+    return set(result.labels), warned
+
+
+def test_a_candidate_judged_in_any_round_is_not_counted(recwarn):
+    later = _label_two_rounds(recwarn, ["a", "b"], ["b"], limit=1)
+    assert later == ({"a", "b"}, [])
+    earlier = _label_two_rounds(recwarn, ["a", "b"], ["c", "d", "a", "b"], limit=2)
+    assert earlier == ({"a", "b", "c", "d"}, [])
+
+
+def test_the_count_covers_every_round(recwarn):
+    judged, warned = _label_two_rounds(recwarn, ["a", "b"], ["c", "d"], limit=1)
+    assert judged == {"a", "c"}
+    assert len(warned) == 1 and "f: 2" in warned[0]
