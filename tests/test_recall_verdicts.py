@@ -325,7 +325,7 @@ def test_what_counts_is_what_the_judge_reads():
     evaluator = make_graded_rubric_evaluator(
         judge=_content_judge(judged),
         relevant_level="none",
-        disclose_kwargs={"loader": lambda hit: bodies[hit.artifact_id]},
+        disclose_kwargs={"loader": lambda metadata: bodies["a"]},
     )
     task = SubTask("q", ("s",))
     for snippet in ("one part", "another part"):
