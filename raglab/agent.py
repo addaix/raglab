@@ -592,7 +592,8 @@ def _with_todays_text(
 
     The sweep's best copy takes the place itself, rather than compete for the rest of
     the budget. A remembered text that any of the sweep's copies still has stays: an
-    artifact has several surfaces, and each query may find another one.
+    artifact has several surfaces, and each query may find another one. A copy without
+    a text replaces nothing.
 
     >>> from ir import SearchHit
     >>> old, new = (SearchHit("a", "k", 0.5, text, {}, "s") for text in ("old", "new"))
@@ -603,14 +604,14 @@ def _with_todays_text(
     """
     today: dict[tuple[str | None, str], list[Result]] = {}
     for h in found:
-        if (key := (h.source, h.artifact_id)) in from_memory:
+        if h.text and (key := (h.source, h.artifact_id)) in from_memory:
             today.setdefault(key, []).append(h)
 
     def current(hit: Result) -> Result:
         copies = today.get((hit.source, hit.artifact_id), ())
         if not copies or any(copy.text == hit.text for copy in copies):
             return hit
-        return best_per_artifact(copies)[0]
+        return max(copies, key=_rank_key)
 
     return [current(h) for h in kept]
 

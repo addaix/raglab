@@ -282,26 +282,79 @@ def test_a_later_round_s_other_part_does_not_replace_what_this_run_kept():
     assert [h.text for h in agent("q")] == ["first part"]
 
 
-def test_a_changed_text_is_judged_again_and_an_unchanged_one_is_not():
-    judged = []
+def _content_judge(judged):
+    """Grades by the content alone, noting each one it is shown in ``judged``."""
 
-    def judge(*, artifact_id, content, **kw):
+    def judge(*, content, **kw):
         judged.append(content)
         level = "core" if "answer:" in content else "none"
         flags = dict.fromkeys(("is_about", "is_supported", "is_useful"), True)
         return {"level": level, **flags, "evidence_quote": content}
 
-    evaluator = make_graded_rubric_evaluator(judge=judge, relevant_level="none")
-    store = _remembering("q", _text("OLD: nothing here"), _hit("b"))
+    return judge
+
+
+def test_a_changed_text_is_judged_again_and_an_unchanged_one_is_not():
+    judged = []
+    evaluator = make_graded_rubric_evaluator(
+        judge=_content_judge(judged), relevant_level="none"
+    )
+    old, new = _text("OLD: nothing here"), _text("NEW answer: here")
+    levels = [
+        evaluator(SubTask("q", ("s",)), [hit]).graded["a"].level
+        for hit in (old, new, old, new)
+    ]
+    assert levels == ["none", "core", "none", "core"]
+    assert judged == [old.text, new.text]
+
+
+def test_a_remembered_label_does_not_go_on_today_s_text():
+    judged = []
+    evaluator = make_graded_rubric_evaluator(judge=_content_judge(judged))
+    store = _remembering("q", _text("OLD: nothing here"))
     agent = make_search_agent(
-        {"s": _retriever(_text("NEW answer: here"), _hit("b"), _hit("c"))},
-        evaluator=evaluator,
-        memory=store,
+        {"s": _retriever(_text("NEW answer: here"))}, evaluator=evaluator, memory=store
+    )
+    assert [h.text for h in agent("q")] == ["NEW answer: here"]
+    assert judged == ["OLD: nothing here", "NEW answer: here"]
+
+
+def test_what_counts_is_what_the_judge_reads():
+    """Of an artifact with a body, another snippet is not judged; another body is."""
+    judged, bodies = [], {"a": "body, first"}
+    evaluator = make_graded_rubric_evaluator(
+        judge=_content_judge(judged),
+        relevant_level="none",
+        disclose_kwargs={"loader": lambda hit: bodies[hit.artifact_id]},
     )
     task = SubTask("q", ("s",))
-    assert evaluator(task, [_text("OLD: nothing here")]).graded["a"].level == "none"
-    assert evaluator(task, [_text("NEW answer: here")]).graded["a"].level == "core"
-    assert evaluator(task, [_text("OLD: nothing here")]).graded["a"].level == "none"
-    assert judged == ["OLD: nothing here", "NEW answer: here"]
-    agent("q")
-    assert len(judged) == len(set(judged))
+    for snippet in ("one part", "another part"):
+        evaluator(task, [_text(snippet)])
+    assert judged == ["body, first"]
+    bodies["a"] = "body with the answer: here"
+    assert evaluator(task, [_text("one part")]).graded["a"].level == "core"
+    assert judged == ["body, first", "body with the answer: here"]
+
+
+@pytest.mark.parametrize("nan", [None, float("nan")])
+def test_today_s_best_copy_is_one_with_a_score(nan):
+    store = _remembering("q", _text("OLD"))
+    copies = _retriever(_text("NEW, unscored", score=nan), _text("NEW", score=0.9))
+    seen = []
+
+    def evaluator(task, pool):
+        seen.append([h.text for h in pool])
+        return Judgement(relevant=list(pool), sufficient=len(seen) > 1)
+
+    make_search_agent({"s": copies}, evaluator=evaluator, memory=store)("q")
+    assert seen == [["OLD"], ["NEW"]]
+
+
+@pytest.mark.parametrize("text", ["", None])
+def test_a_copy_without_a_text_replaces_nothing(text):
+    store = _remembering("q", _text("OLD"))
+    agent = make_search_agent(
+        {"s": _retriever(_text(text))}, evaluator=_keep_all(2), memory=store
+    )
+    assert [h.text for h in agent("q")] == ["OLD"]
+    assert _texts(store, "q") == {"a": "OLD"}

@@ -224,10 +224,11 @@ def make_graded_rubric_evaluator(
         rng: the source of the per-call level order (seed it for reproducible
             prompts).
 
-    Every candidate is judged once per goal and text: one judge call per (source,
+    Every candidate is judged once per goal and content: one judge call per (source,
     artifact) the first time it appears in a pool for that goal, and one more when
-    it comes back with another text. Its label is
-    remembered for later rounds, so a kept hit is not re-judged (nor lost to a
+    what the judge reads of it is no longer the same. That is its disclosed content,
+    read again each round; a candidate with nothing to load is judged on its snippet,
+    so another snippet of it costs a call. Its label is remembered for later rounds, so a kept hit is not re-judged (nor lost to a
     later failing call). ``Judgement.graded`` is keyed by ``artifact_id``; an id
     found in several sources carries its best label. A reply that does not parse
     leaves the candidate ungraded (logged); when every judge call of a round
@@ -248,9 +249,6 @@ def make_graded_rubric_evaluator(
     state: dict[str, GradedJudge] = {}
     memo: dict[tuple[str, str | None, str, str], GradedLabel] = {}
 
-    def key_of(task: SubTask, hit: Result) -> tuple[str, str | None, str, str]:
-        return (task.goal, hit.source, hit.artifact_id, hit.text)
-
     def ask(**kwargs: Any) -> Mapping[str, Any] | str:
         if judge is not None:
             return judge(**kwargs)
@@ -260,11 +258,15 @@ def make_graded_rubric_evaluator(
 
     def evaluator(task: SubTask, results: Sequence[Result]) -> Judgement:
         hits = best_per_artifact(results)
-        todo = [h for h in hits if key_of(task, h) not in memo]
-        contents = _contents(todo, disclose_level, disclose_kwargs) if todo else []
+        contents = _contents(hits, disclose_level, disclose_kwargs) if hits else []
+        shown_of = {
+            (task.goal, h.source, h.artifact_id, str(content)[:max_content_chars]): h
+            for h, content in zip(hits, contents, strict=True)
+        }
+        todo = {key: hit for key, hit in shown_of.items() if key not in memo}
         errors: list[Exception] = []
-        for hit, content in zip(todo, contents, strict=True):
-            content = str(content)[:max_content_chars]
+        for key, hit in todo.items():
+            content = key[-1]
             shown = list(levels)
             rng.shuffle(shown)
             try:
@@ -284,7 +286,7 @@ def make_graded_rubric_evaluator(
             except (ValueError, TypeError, AttributeError) as error:
                 _log.warning("unusable judge reply on %s: %s", hit.artifact_id, error)
                 continue  # left ungraded: never guess a level
-            memo[key_of(task, hit)] = apply_gates(
+            memo[key] = apply_gates(
                 proposed,
                 content,
                 levels=levels,
@@ -297,8 +299,8 @@ def make_graded_rubric_evaluator(
             raise errors[0]
         labels = {
             (h.source, h.artifact_id): memo[key]
-            for h in hits
-            if (key := key_of(task, h)) in memo
+            for key, h in shown_of.items()
+            if key in memo
         }
         graded: dict[str, GradedLabel] = {}
         for (_, aid), label in labels.items():
