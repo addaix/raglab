@@ -175,15 +175,15 @@ def _parse_label(out: Mapping[str, Any] | str, levels: Sequence[str]) -> GradedL
     )
 
 
-def _contents(
+def _bodies(
     hits: Sequence[Result], level: str, disclose_kwargs: Mapping[str, Any]
-) -> list[str]:
-    """Each hit's disclosed content at ``level``, its snippet when nothing loads."""
+) -> list[str | None]:
+    """Each hit's disclosed content at ``level``, None when nothing loads."""
     selection = ir.Selection(
         selected=list(hits), candidates=list(hits), abstained=False, reason="graded"
     )
     disclosed = ir.disclose(selection, level=level, **dict(disclose_kwargs))
-    return [d.body or h.text for h, d in zip(hits, disclosed, strict=True)]
+    return [d.body or None for d in disclosed]
 
 
 def make_graded_rubric_evaluator(
@@ -224,15 +224,15 @@ def make_graded_rubric_evaluator(
         rng: the source of the per-call level order (seed it for reproducible
             prompts).
 
-    Every candidate is judged once per goal: one judge call per (source,
-    artifact) the first time it appears in a pool for that goal, its label
-    remembered for later rounds, so a kept hit is not re-judged (nor lost to a
-    later failing call). A candidate with nothing to load is judged on its snippet,
-    and its label holds for that snippet: with another one, it is judged again. ``Judgement.graded`` is keyed by ``artifact_id``; an id
-    found in several sources carries its best label. A reply that does not parse
-    leaves the candidate ungraded (logged); when every judge call of a round
-    raises, the first error is re-raised rather than returning an empty
-    round. This evaluator is for labelling a pool, not for cheap
+    A candidate is judged the first time it appears in a pool for a goal, with one
+    judge call, and its label is remembered for later rounds, so a kept hit is not
+    re-judged (nor lost to a later failing call). A label given on a loaded body
+    holds for every snippet of the artifact; with nothing to load, it holds for the
+    judged snippet only, and another one is judged anew. ``Judgement.graded`` is
+    keyed by ``artifact_id``; an id found in several sources carries its best
+    label. A reply that does not parse leaves the candidate ungraded (logged); when
+    every judge call of a round raises, the first error is re-raised rather than
+    returning an empty round. This evaluator is for labelling a pool, not for cheap
     filtering.
     """
     levels = tuple(levels)
@@ -250,7 +250,7 @@ def make_graded_rubric_evaluator(
     memo: dict[tuple[str, str | None, str, str | None], GradedLabel] = {}
 
     def label_of(task: SubTask, hit: Result) -> GradedLabel | None:
-        for judged_on in (None, hit.text):
+        for judged_on in (None, hit.text or ""):
             label = memo.get((task.goal, hit.source, hit.artifact_id, judged_on))
             if label is not None:
                 return label
@@ -266,11 +266,11 @@ def make_graded_rubric_evaluator(
     def evaluator(task: SubTask, results: Sequence[Result]) -> Judgement:
         hits = best_per_artifact(results)
         todo = [h for h in hits if label_of(task, h) is None]
-        contents = _contents(todo, disclose_level, disclose_kwargs) if todo else []
+        bodies = _bodies(todo, disclose_level, disclose_kwargs) if todo else []
         errors: list[Exception] = []
-        for hit, content in zip(todo, contents, strict=True):
-            judged_on = hit.text if content == hit.text else None
-            content = str(content)[:max_content_chars]
+        for hit, body in zip(todo, bodies, strict=True):
+            judged_on = None if body else hit.text or ""
+            content = str(body or hit.text)[:max_content_chars]
             shown = list(levels)
             rng.shuffle(shown)
             try:

@@ -319,17 +319,29 @@ def test_a_remembered_label_does_not_go_on_today_s_text():
     assert judged == ["OLD: nothing here", "NEW answer: here"]
 
 
-def test_a_label_given_on_a_body_holds_for_every_snippet():
+@pytest.mark.parametrize("first", ["one part", "the body"])  # it may be all of it
+def test_a_label_given_on_a_body_holds_for_every_snippet(first):
     judged, loads = [], iter(["the body"])  # the body is read once, too
     evaluator = make_graded_rubric_evaluator(
         judge=_content_judge(judged),
         relevant_level="none",
         disclose_kwargs={"loader": lambda metadata: next(loads)},
     )
-    for snippet in ("one part", "another part"):
+    for snippet in (first, "another part"):
         judgement = evaluator(SubTask("q", ("s",)), [_text(snippet)])
         assert [h.text for h in judgement.relevant] == [snippet]
     assert judged == ["the body"]
+
+
+@pytest.mark.parametrize("nothing", ["", None])
+def test_a_label_given_on_no_text_does_not_hold_for_a_later_one(nothing):
+    judged = []
+    evaluator = make_graded_rubric_evaluator(
+        judge=_content_judge(judged), relevant_level="none"
+    )
+    task = SubTask("q", ("s",))
+    evaluator(task, [_text(nothing)])
+    assert evaluator(task, [_text("NEW answer: here")]).graded["a"].level == "core"
 
 
 @pytest.mark.parametrize("nan", [None, float("nan")])
