@@ -5,19 +5,19 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-26 03:49 UTC** from commit <a href="https://github.com/addaix/raglab/commit/f29248150dbf8bce34507d3b84c737f619edd4aa"><code>f292481</code></a> on branch <code>main</code>, for **raglab 0.2.22** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-28 16:09 UTC** from commit <a href="https://github.com/addaix/raglab/commit/638c3445757e16791bbb999833a46bb48bc6315b"><code>638c344</code></a> on branch <code>main</code>, for **raglab 0.2.23** (from <code>pyproject.toml</code>).
 
 :::{warning}
 The documentation and the package may be misaligned:
 
-- The documented version (0.2.22) is behind the latest release on PyPI (0.2.23): `pip install raglab` gives newer code than these docs describe.
+- The documented version (0.2.23) is behind the latest release on PyPI (0.2.24): `pip install raglab` gives newer code than these docs describe.
 :::
 
 ## Source
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/addaix/raglab/commit/f29248150dbf8bce34507d3b84c737f619edd4aa"><code>f29248150dbf8bce34507d3b84c737f619edd4aa</code></a> |
+| Commit | <a href="https://github.com/addaix/raglab/commit/638c3445757e16791bbb999833a46bb48bc6315b"><code>638c3445757e16791bbb999833a46bb48bc6315b</code></a> |
 | Branch | <code>main</code> |
 | Tags at this commit | none |
 | Working tree | clean |
@@ -28,15 +28,15 @@ The documentation and the package may be misaligned:
 | | |
 |---|---|
 | Repository | <code>addaix/raglab</code> |
-| Run | <a href="https://github.com/addaix/raglab/actions/runs/51892513873">51892513873</a> |
+| Run | <a href="https://github.com/addaix/raglab/actions/runs/52333181306">52333181306</a> |
 | Ref | <code>refs/heads/main</code> |
-| Event commit | <code>f29248150dbf8bce34507d3b84c737f619edd4aa</code> (in the history of the built commit) |
+| Event commit | <code>638c3445757e16791bbb999833a46bb48bc6315b</code> (in the history of the built commit) |
 
 ## Tools
 
 | | |
 |---|---|
-| epythet | 0.2.32 |
+| epythet | 0.2.36 |
 | Sphinx | 9.1.1 |
 | docutils | 0.22.4 |
 | Python | 3.12.16 |
@@ -55,14 +55,14 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/raglab/0.2.23/">0.2.23</a>, newer than the documented version (0.2.22).
+Latest release: <a href="https://pypi.org/project/raglab/0.2.24/">0.2.24</a>, newer than the documented version (0.2.23).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/raglab && cd raglab
-git checkout f29248150dbf8bce34507d3b84c737f619edd4aa
-pip install "epythet==0.2.32"
+git checkout 638c3445757e16791bbb999833a46bb48bc6315b
+pip install "epythet==0.2.36"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 

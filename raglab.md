@@ -1,4 +1,4 @@
-> built 2026-12-26 03:49 UTC from f292481 (main) · raglab 0.2.22. Details: build_info.json
+> built 2026-12-28 16:09 UTC from 638c344 (main) · raglab 0.2.23. Details: build_info.json
 
 # index.html.md
 
@@ -851,18 +851,19 @@ An [`Evaluator`](_autosummary/raglab.agent.html.md#raglab.agent.Evaluator) that 
 :param refine: the back-edge policy `(task, graded) -> SubTask | None`; by
 
 > default none, so the loop stops after one round. The verdict is
-> sufficient when it is `None` and something was kept.
+> sufficient when it is `None`, something was kept and no judge call raised.
 * **Parameters:**
   **rng** ([`Random`](https://docs.python.org/3/library/random.html#random.Random) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – the source of the per-call level order (seed it for reproducible
   prompts).
 * **Return type:**
   [*Evaluator*](_autosummary/raglab.agent.html.md#raglab.agent.Evaluator)
 
-A candidate is judged the first time it appears in a pool for a goal, with one
-judge call, and its label is remembered for later rounds, so a kept hit is not
-re-judged (nor lost to a later failing call). A label given on a loaded body
-holds for every snippet of the artifact; with nothing to load, it holds for the
-judged snippet only, and another one is judged anew. A hit in
+A label is remembered for the content that the judge was shown, for a goal: the
+same content costs no second judge call, in a later round or a later run, and is
+not lost to a later failing call. The body of each candidate is read again in every
+round, so a long-lived evaluator judges a body that changed anew. A label given on a
+body holds for every snippet of the artifact, also while the body does not load any
+more; without a body, the snippet is judged. A hit in
 `Judgement.relevant` has the judge’s quote, when it gave one and the result came
 without an `evidence_quote` of its own, in `metadata["evidence_quote"]` and
 the span of the judged content that it copies in `metadata["evidence_text"]`,
@@ -871,8 +872,9 @@ keyed by `artifact_id`; an id found in several sources carries its best
 label. A reply that does not parse, or a judge call that raises, leaves the
 candidate ungraded (logged); when every judge call of a round raises and no
 candidate is kept on a label from an earlier one, the first error is re-raised
-rather than returning an empty round. This evaluator is for labelling a pool, not for
-cheap filtering.
+rather than returning an empty round. A round in which a judge call raised is not
+sufficient, so when it keeps something from memory, a search follows. This evaluator
+is for labelling a pool, not for cheap filtering.
 
 ### raglab.make_llm_evaluator(`*`, judge=None, select_strategy='conservative', select_kwargs=None, prerank=None, prompt='A search agent is pursuing this goal:\\n\\n{goal}\\n\\nA calibrated selector reviewed the retrieved candidates and committed to the\\nresults below (it abstained if this list is empty):\\n\\n{results}\\n\\nDecide whether these results are SUFFICIENT to satisfy the goal.\\n- If they are, reply with exactly: SUFFICIENT\\n- If they are not, reply with: INSUFFICIENT\\n  then, on the next line, a single improved search query that would retrieve what\\n  is still missing. Keep it a terse search phrase — no prose, no numbering.\\n', max_result_chars=500, \*\*prompt_function_kwargs)
 
@@ -1987,18 +1989,19 @@ An [`Evaluator`](_autosummary/raglab.agent.html.md#raglab.agent.Evaluator) that 
 :param refine: the back-edge policy `(task, graded) -> SubTask | None`; by
 
 > default none, so the loop stops after one round. The verdict is
-> sufficient when it is `None` and something was kept.
+> sufficient when it is `None`, something was kept and no judge call raised.
 * **Parameters:**
   **rng** ([`Random`](https://docs.python.org/3/library/random.html#random.Random) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – the source of the per-call level order (seed it for reproducible
   prompts).
 * **Return type:**
   [*Evaluator*](_autosummary/raglab.agent.html.md#raglab.agent.Evaluator)
 
-A candidate is judged the first time it appears in a pool for a goal, with one
-judge call, and its label is remembered for later rounds, so a kept hit is not
-re-judged (nor lost to a later failing call). A label given on a loaded body
-holds for every snippet of the artifact; with nothing to load, it holds for the
-judged snippet only, and another one is judged anew. A hit in
+A label is remembered for the content that the judge was shown, for a goal: the
+same content costs no second judge call, in a later round or a later run, and is
+not lost to a later failing call. The body of each candidate is read again in every
+round, so a long-lived evaluator judges a body that changed anew. A label given on a
+body holds for every snippet of the artifact, also while the body does not load any
+more; without a body, the snippet is judged. A hit in
 `Judgement.relevant` has the judge’s quote, when it gave one and the result came
 without an `evidence_quote` of its own, in `metadata["evidence_quote"]` and
 the span of the judged content that it copies in `metadata["evidence_text"]`,
@@ -2007,8 +2010,9 @@ keyed by `artifact_id`; an id found in several sources carries its best
 label. A reply that does not parse, or a judge call that raises, leaves the
 candidate ungraded (logged); when every judge call of a round raises and no
 candidate is kept on a label from an earlier one, the first error is re-raised
-rather than returning an empty round. This evaluator is for labelling a pool, not for
-cheap filtering.
+rather than returning an empty round. A round in which a judge call raised is not
+sufficient, so when it keeps something from memory, a search follows. This evaluator
+is for labelling a pool, not for cheap filtering.
 
 
 # _autosummary/raglab.llm.html.md
@@ -2462,9 +2466,9 @@ Recipes: whole workflows composed from raglab’s roles, ready to call.
 
 ### Classes
 
-| [`CorpusLabeling`](_autosummary/raglab.recipes.html.md#raglab.recipes.CorpusLabeling)([labels, coverage, levels])   | The graded labels of a corpus for one topic, and each facet's coverage.                     |
-|-----------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------|
-| [`FacetCoverage`](_autosummary/raglab.recipes.html.md#raglab.recipes.FacetCoverage)(facet, judged, covered, ...)   | How well one facet was covered: candidates judged, those at the coverage level, rounds run. |
+| [`CorpusLabeling`](_autosummary/raglab.recipes.html.md#raglab.recipes.CorpusLabeling)([labels, coverage, levels])        | The graded labels of a corpus for one topic, and each facet's coverage.                     |
+|----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------|
+| [`FacetCoverage`](_autosummary/raglab.recipes.html.md#raglab.recipes.FacetCoverage)(facet, judged, covered, ...[, ...]) | How well one facet was covered: candidates judged, those at the coverage level, rounds run. |
 
 ### *class* raglab.recipes.CorpusLabeling(labels=dict(), coverage=dict(), levels=('core', 'strong', 'uses-tools', 'tangential', 'none'))
 
@@ -2479,11 +2483,14 @@ The artifact ids labelled `level` or better, on the levels they were labelled on
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### *class* raglab.recipes.FacetCoverage(facet, judged, covered, rounds, sufficient)
+### *class* raglab.recipes.FacetCoverage(facet, judged, covered, rounds, sufficient, ungraded=0)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 How well one facet was covered: candidates judged, those at the coverage level, rounds run.
+
+`ungraded` counts the candidates offered to the judge that have no label: its call
+raised, or its reply did not parse. A facet that has some may look thinner than it is.
 
 ### raglab.recipes.label_corpus(corpus, \*, facets, retriever=None, formulator=<function identity_formulator>, judge=None, reformulate=None, levels=('core', 'strong', 'uses-tools', 'tangential', 'none'), coverage_level='strong', min_covered=1, budget=None, k=50, \*\*evaluator_kwargs)
 
@@ -2511,6 +2518,10 @@ Label `corpus` for each of `facets` with a graded judge; see the module.
     `calibration_offset`, `disclose_kwargs`, `rng`, …).
 * **Return type:**
   [`CorpusLabeling`](_autosummary/raglab.recipes.corpus_labeling.html.md#raglab.recipes.corpus_labeling.CorpusLabeling)
+
+A candidate that the judge fails on has no label; a warning says how many there are
+of each facet, and so does `FacetCoverage.ungraded`. When every judge call of a
+round fails and the round keeps nothing, the first error is raised.
 
 ### Modules
 
@@ -2548,9 +2559,9 @@ Nothing here touches `ir`; the corpus is read through a retriever
 
 ### Classes
 
-| [`CorpusLabeling`](_autosummary/raglab.recipes.corpus_labeling.html.md#raglab.recipes.corpus_labeling.CorpusLabeling)([labels, coverage, levels])   | The graded labels of a corpus for one topic, and each facet's coverage.                     |
-|-----------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------|
-| [`FacetCoverage`](_autosummary/raglab.recipes.corpus_labeling.html.md#raglab.recipes.corpus_labeling.FacetCoverage)(facet, judged, covered, ...)   | How well one facet was covered: candidates judged, those at the coverage level, rounds run. |
+| [`CorpusLabeling`](_autosummary/raglab.recipes.corpus_labeling.html.md#raglab.recipes.corpus_labeling.CorpusLabeling)([labels, coverage, levels])        | The graded labels of a corpus for one topic, and each facet's coverage.                     |
+|----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------|
+| [`FacetCoverage`](_autosummary/raglab.recipes.corpus_labeling.html.md#raglab.recipes.corpus_labeling.FacetCoverage)(facet, judged, covered, ...[, ...]) | How well one facet was covered: candidates judged, those at the coverage level, rounds run. |
 
 ### *class* raglab.recipes.corpus_labeling.CorpusLabeling(labels=dict(), coverage=dict(), levels=('core', 'strong', 'uses-tools', 'tangential', 'none'))
 
@@ -2565,11 +2576,14 @@ The artifact ids labelled `level` or better, on the levels they were labelled on
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### *class* raglab.recipes.corpus_labeling.FacetCoverage(facet, judged, covered, rounds, sufficient)
+### *class* raglab.recipes.corpus_labeling.FacetCoverage(facet, judged, covered, rounds, sufficient, ungraded=0)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 How well one facet was covered: candidates judged, those at the coverage level, rounds run.
+
+`ungraded` counts the candidates offered to the judge that have no label: its call
+raised, or its reply did not parse. A facet that has some may look thinner than it is.
 
 ### raglab.recipes.corpus_labeling.label_corpus(corpus, \*, facets, retriever=None, formulator=<function identity_formulator>, judge=None, reformulate=None, levels=('core', 'strong', 'uses-tools', 'tangential', 'none'), coverage_level='strong', min_covered=1, budget=None, k=50, \*\*evaluator_kwargs)
 
@@ -2597,6 +2611,10 @@ Label `corpus` for each of `facets` with a graded judge; see the module.
     `calibration_offset`, `disclose_kwargs`, `rng`, …).
 * **Return type:**
   [`CorpusLabeling`](_autosummary/raglab.recipes.corpus_labeling.html.md#raglab.recipes.corpus_labeling.CorpusLabeling)
+
+A candidate that the judge fails on has no label; a warning says how many there are
+of each facet, and so does `FacetCoverage.ungraded`. When every judge call of a
+round fails and the round keeps nothing, the first error is raised.
 
 
 # ai-agents.html.md
@@ -2627,18 +2645,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-26 03:49 UTC** from commit f292481 on branch main, for **raglab 0.2.22** (from pyproject.toml).
+This documentation was built on **2026-12-28 16:09 UTC** from commit 638c344 on branch main, for **raglab 0.2.23** (from pyproject.toml).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.2.22) is behind the latest release on PyPI (0.2.23): `pip install raglab` gives newer code than these docs describe.
+- The documented version (0.2.23) is behind the latest release on PyPI (0.2.24): `pip install raglab` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | f29248150dbf8bce34507d3b84c737f619edd4aa |
+| Commit              | 638c3445757e16791bbb999833a46bb48bc6315b |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -2649,15 +2667,15 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/raglab                                                                 |
-| Run          | 51892513873                                                                   |
+| Run          | 52333181306                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | f29248150dbf8bce34507d3b84c737f619edd4aa (in the history of the built commit) |
+| Event commit | 638c3445757e16791bbb999833a46bb48bc6315b (in the history of the built commit) |
 
 ## Tools
 
 |          |         |
 |----------|---------|
-| epythet  | 0.2.32  |
+| epythet  | 0.2.36  |
 | Sphinx   | 9.1.1   |
 | docutils | 0.22.4  |
 | Python   | 3.12.16 |
@@ -2676,14 +2694,14 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.2.23, newer than the documented version (0.2.22).
+Latest release: 0.2.24, newer than the documented version (0.2.23).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/raglab && cd raglab
-git checkout f29248150dbf8bce34507d3b84c737f619edd4aa
-pip install "epythet==0.2.32"
+git checkout 638c3445757e16791bbb999833a46bb48bc6315b
+pip install "epythet==0.2.36"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 

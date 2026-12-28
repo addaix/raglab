@@ -1,36 +1,36 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-26T03:49:18Z",
+  "built_at": "2026-12-28T16:09:09Z",
   "package": {
     "name": "raglab",
-    "version": "0.2.22",
+    "version": "0.2.23",
     "display_name": "raglab",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "f29248150dbf8bce34507d3b84c737f619edd4aa",
-    "short_commit": "f292481",
+    "commit": "638c3445757e16791bbb999833a46bb48bc6315b",
+    "short_commit": "638c344",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/raglab",
-    "commit_url": "https://github.com/addaix/raglab/commit/f29248150dbf8bce34507d3b84c737f619edd4aa",
+    "commit_url": "https://github.com/addaix/raglab/commit/638c3445757e16791bbb999833a46bb48bc6315b",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/raglab",
-    "sha": "f29248150dbf8bce34507d3b84c737f619edd4aa",
+    "sha": "638c3445757e16791bbb999833a46bb48bc6315b",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "51892513873",
-    "run_url": "https://github.com/addaix/raglab/actions/runs/51892513873",
+    "run_id": "52333181306",
+    "run_url": "https://github.com/addaix/raglab/actions/runs/52333181306",
     "server_url": "https://github.com"
   },
   "tools": {
-    "epythet": "0.2.32",
+    "epythet": "0.2.36",
     "sphinx": "9.1.1",
     "docutils": "0.22.4",
     "python": "3.12.16"
@@ -60,16 +60,16 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.2.23",
+    "latest": "0.2.24",
     "relation": "behind",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/raglab && cd raglab\ngit checkout f29248150dbf8bce34507d3b84c737f619edd4aa\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/raglab && cd raglab\ngit checkout 638c3445757e16791bbb999833a46bb48bc6315b\npip install \"epythet==0.2.36\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": false,
     "notes": [
-      "The documented version (0.2.22) is behind the latest release on PyPI (0.2.23): `pip install raglab` gives newer code than these docs describe."
+      "The documented version (0.2.23) is behind the latest release on PyPI (0.2.24): `pip install raglab` gives newer code than these docs describe."
     ]
   }
 }

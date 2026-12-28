@@ -603,18 +603,19 @@ An [`Evaluator`](raglab.agent.html.md#raglab.agent.Evaluator) that grades every 
 :param refine: the back-edge policy `(task, graded) -> SubTask | None`; by
 
 > default none, so the loop stops after one round. The verdict is
-> sufficient when it is `None` and something was kept.
+> sufficient when it is `None`, something was kept and no judge call raised.
 * **Parameters:**
   **rng** ([`Random`](https://docs.python.org/3/library/random.html#random.Random) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – the source of the per-call level order (seed it for reproducible
   prompts).
 * **Return type:**
   [*Evaluator*](raglab.agent.html.md#raglab.agent.Evaluator)
 
-A candidate is judged the first time it appears in a pool for a goal, with one
-judge call, and its label is remembered for later rounds, so a kept hit is not
-re-judged (nor lost to a later failing call). A label given on a loaded body
-holds for every snippet of the artifact; with nothing to load, it holds for the
-judged snippet only, and another one is judged anew. A hit in
+A label is remembered for the content that the judge was shown, for a goal: the
+same content costs no second judge call, in a later round or a later run, and is
+not lost to a later failing call. The body of each candidate is read again in every
+round, so a long-lived evaluator judges a body that changed anew. A label given on a
+body holds for every snippet of the artifact, also while the body does not load any
+more; without a body, the snippet is judged. A hit in
 `Judgement.relevant` has the judge’s quote, when it gave one and the result came
 without an `evidence_quote` of its own, in `metadata["evidence_quote"]` and
 the span of the judged content that it copies in `metadata["evidence_text"]`,
@@ -623,8 +624,9 @@ keyed by `artifact_id`; an id found in several sources carries its best
 label. A reply that does not parse, or a judge call that raises, leaves the
 candidate ungraded (logged); when every judge call of a round raises and no
 candidate is kept on a label from an earlier one, the first error is re-raised
-rather than returning an empty round. This evaluator is for labelling a pool, not for
-cheap filtering.
+rather than returning an empty round. A round in which a judge call raised is not
+sufficient, so when it keeps something from memory, a search follows. This evaluator
+is for labelling a pool, not for cheap filtering.
 
 ### raglab.make_llm_evaluator(`*`, judge=None, select_strategy='conservative', select_kwargs=None, prerank=None, prompt='A search agent is pursuing this goal:\\n\\n{goal}\\n\\nA calibrated selector reviewed the retrieved candidates and committed to the\\nresults below (it abstained if this list is empty):\\n\\n{results}\\n\\nDecide whether these results are SUFFICIENT to satisfy the goal.\\n- If they are, reply with exactly: SUFFICIENT\\n- If they are not, reply with: INSUFFICIENT\\n  then, on the next line, a single improved search query that would retrieve what\\n  is still missing. Keep it a terse search phrase — no prose, no numbering.\\n', max_result_chars=500, \*\*prompt_function_kwargs)
 

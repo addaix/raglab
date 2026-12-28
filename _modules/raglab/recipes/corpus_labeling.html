@@ -26,22 +26,22 @@
     </style>
   </noscript>
   
-  <!-- Loaded before other Sphinx assets -->
-  <link href="../../../_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
-<link href="../../../_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+  
+  <link href="../../../_static/styles/theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
+<link href="../../../_static/styles/pydata-sphinx-theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
 
     <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=d75fae25" />
     <link rel="stylesheet" type="text/css" href="../../../_static/sphinx_autodoc_typehints.css?v=057ac668" />
     <link rel="stylesheet" type="text/css" href="../../../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../../../_static/epythet.css?v=05df9aa6" />
   
-  <!-- So that users can add custom icons -->
-  <script defer src="../../../_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
-  <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
-<link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
+  
+  <script defer src="../../../_static/scripts/fontawesome.js?digest=366ec14ee10bffa6bf17"></script>
+  
+  <link rel=preload as=script href="../../../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
+<link rel=preload as=script href="../../../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="../../../_static/documentation_options.js?v=b360e4a1"></script>
+    <script src="../../../_static/documentation_options.js?v=171860b8"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.2.22" />
+  <meta name="docsearch:version" content="0.2.23" />
   
     
     <script src="../../../_static/searchtools.js"></script>
@@ -433,7 +433,8 @@ window.runMermaid = runMermaid;</script>
   
   
   
-  <dialog id="pst-search-dialog">
+  
+  <dialog id="pst-search-dialog" tabindex="-1">
     
 <form class="bd-search d-flex align-items-center"
       action="../../../search.html"
@@ -448,7 +449,7 @@ window.runMermaid = runMermaid;</script>
          autocorrect="off"
          autocapitalize="off"
          spellcheck="false"/>
-  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+  <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
 </form>
   </dialog>
 
@@ -517,10 +518,10 @@ window.runMermaid = runMermaid;</script>
         <div class="navbar-item navbar-persistent--container">
           
 
-<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
- <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
 </button>
         </div>
       
@@ -562,10 +563,10 @@ window.runMermaid = runMermaid;</script>
   
     <div class="navbar-persistent--mobile">
 
-<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
- <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
 </button>
     </div>
   
@@ -773,13 +774,18 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../../_autosummary/raglab.recipes.corpus_labeling.html#raglab.recipes.FacetCoverage">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">FacetCoverage</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""How well one facet was covered: candidates judged, those at the coverage level, rounds run."""</span>
+<span class="w">    </span><span class="sd">"""How well one facet was covered: candidates judged, those at the coverage level, rounds run.</span>
+
+<span class="sd">    ``ungraded`` counts the candidates offered to the judge that have no label: its call</span>
+<span class="sd">    raised, or its reply did not parse. A facet that has some may look thinner than it is.</span>
+<span class="sd">    """</span>
 
     <span class="n">facet</span><span class="p">:</span> <span class="nb">str</span>
     <span class="n">judged</span><span class="p">:</span> <span class="nb">int</span>
     <span class="n">covered</span><span class="p">:</span> <span class="nb">int</span>
     <span class="n">rounds</span><span class="p">:</span> <span class="nb">int</span>
-    <span class="n">sufficient</span><span class="p">:</span> <span class="nb">bool</span></div>
+    <span class="n">sufficient</span><span class="p">:</span> <span class="nb">bool</span>
+    <span class="n">ungraded</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span></div>
 
 
 
@@ -855,6 +861,10 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        **evaluator_kwargs: forwarded to</span>
 <span class="sd">            :func:`~raglab.judging.make_graded_rubric_evaluator` (``rubric``,</span>
 <span class="sd">            ``calibration_offset``, ``disclose_kwargs``, ``rng``, ...).</span>
+
+<span class="sd">    A candidate that the judge fails on has no label; a warning says how many there are</span>
+<span class="sd">    of each facet, and so does :attr:`FacetCoverage.ungraded`. When every judge call of a</span>
+<span class="sd">    round fails and the round keeps nothing, the first error is raised.</span>
 <span class="sd">    """</span>
     <span class="n">goals</span> <span class="o">=</span> <span class="n">_facet_goals</span><span class="p">(</span><span class="n">facets</span><span class="p">)</span>
     <span class="n">levels</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">levels</span><span class="p">)</span>
@@ -941,12 +951,20 @@ window.runMermaid = runMermaid;</script>
         <span class="n">pool_cap</span><span class="o">=</span><span class="n">pool_cap</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="n">agent</span><span class="p">(</span><span class="n">Query</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="s2">" / "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">goals</span><span class="o">.</span><span class="n">values</span><span class="p">())))</span>
-    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">not_judged</span><span class="o">.</span><span class="n">values</span><span class="p">()):</span>
-        <span class="n">counts</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">ids</span> <span class="ow">in</span> <span class="n">not_judged</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">ids</span>
-        <span class="p">)</span>
+    <span class="n">ungraded</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">offered</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">-</span> <span class="nb">set</span><span class="p">(</span><span class="n">seen</span><span class="p">[</span><span class="n">name</span><span class="p">])</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">goals</span><span class="p">}</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">counts</span><span class="p">(</span><span class="n">ids_of</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">ids</span> <span class="ow">in</span> <span class="n">ids_of</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">ids</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">ungraded</span><span class="o">.</span><span class="n">values</span><span class="p">()):</span>
         <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">"Candidates retrieved but not judged (</span><span class="si">{</span><span class="n">counts</span><span class="si">}</span><span class="s2">): the budget allows "</span>
+            <span class="sa">f</span><span class="s2">"Candidates without a label (</span><span class="si">{</span><span class="n">counts</span><span class="p">(</span><span class="n">ungraded</span><span class="p">)</span><span class="si">}</span><span class="s2">): the judge failed on them, "</span>
+            <span class="s2">"see the log. Label the corpus again to try them once more."</span><span class="p">,</span>
+            <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">not_judged</span><span class="o">.</span><span class="n">values</span><span class="p">()):</span>
+        <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"Candidates retrieved but not judged (</span><span class="si">{</span><span class="n">counts</span><span class="p">(</span><span class="n">not_judged</span><span class="p">)</span><span class="si">}</span><span class="s2">): the budget allows "</span>
             <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">budget</span><span class="o">.</span><span class="n">max_results_per_task</span><span class="si">}</span><span class="s2"> per round. Raise budget.max_results_per_task "</span>
             <span class="s2">"to label them."</span><span class="p">,</span>
             <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
@@ -966,6 +984,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">covered</span><span class="o">=</span><span class="n">covered</span><span class="p">(</span><span class="n">name</span><span class="p">),</span>
             <span class="n">rounds</span><span class="o">=</span><span class="n">rounds</span><span class="p">[</span><span class="n">name</span><span class="p">],</span>
             <span class="n">sufficient</span><span class="o">=</span><span class="n">covered</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">min_covered</span><span class="p">,</span>
+            <span class="n">ungraded</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">ungraded</span><span class="p">[</span><span class="n">name</span><span class="p">]),</span>
         <span class="p">)</span>
         <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">goals</span>
     <span class="p">}</span>
@@ -999,9 +1018,9 @@ window.runMermaid = runMermaid;</script>
     </div>
   </div>
   
-  <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script defer src="../../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
-<script defer src="../../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
+  
+  <script defer src="../../../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17"></script>
+<script defer src="../../../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17"></script>
 
   <footer class="bd-footer">
 <div class="bd-footer__inner bd-page-width">
@@ -1013,7 +1032,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 <p class="theme-version">
   <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
-  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.25.0.
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.26.0.
 </p></div>
       
     </div>

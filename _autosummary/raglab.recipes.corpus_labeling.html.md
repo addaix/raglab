@@ -26,9 +26,9 @@ Nothing here touches `ir`; the corpus is read through a retriever
 
 ### Classes
 
-| [`CorpusLabeling`](#raglab.recipes.corpus_labeling.CorpusLabeling)([labels, coverage, levels])   | The graded labels of a corpus for one topic, and each facet's coverage.                     |
-|-----------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------|
-| [`FacetCoverage`](#raglab.recipes.corpus_labeling.FacetCoverage)(facet, judged, covered, ...)   | How well one facet was covered: candidates judged, those at the coverage level, rounds run. |
+| [`CorpusLabeling`](#raglab.recipes.corpus_labeling.CorpusLabeling)([labels, coverage, levels])        | The graded labels of a corpus for one topic, and each facet's coverage.                     |
+|----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------|
+| [`FacetCoverage`](#raglab.recipes.corpus_labeling.FacetCoverage)(facet, judged, covered, ...[, ...]) | How well one facet was covered: candidates judged, those at the coverage level, rounds run. |
 
 ### *class* raglab.recipes.corpus_labeling.CorpusLabeling(labels=dict(), coverage=dict(), levels=('core', 'strong', 'uses-tools', 'tangential', 'none'))
 
@@ -43,11 +43,14 @@ The artifact ids labelled `level` or better, on the levels they were labelled on
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### *class* raglab.recipes.corpus_labeling.FacetCoverage(facet, judged, covered, rounds, sufficient)
+### *class* raglab.recipes.corpus_labeling.FacetCoverage(facet, judged, covered, rounds, sufficient, ungraded=0)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 How well one facet was covered: candidates judged, those at the coverage level, rounds run.
+
+`ungraded` counts the candidates offered to the judge that have no label: its call
+raised, or its reply did not parse. A facet that has some may look thinner than it is.
 
 ### raglab.recipes.corpus_labeling.label_corpus(corpus, \*, facets, retriever=None, formulator=<function identity_formulator>, judge=None, reformulate=None, levels=('core', 'strong', 'uses-tools', 'tangential', 'none'), coverage_level='strong', min_covered=1, budget=None, k=50, \*\*evaluator_kwargs)
 
@@ -75,3 +78,7 @@ Label `corpus` for each of `facets` with a graded judge; see the module.
     `calibration_offset`, `disclose_kwargs`, `rng`, …).
 * **Return type:**
   [`CorpusLabeling`](#raglab.recipes.corpus_labeling.CorpusLabeling)
+
+A candidate that the judge fails on has no label; a warning says how many there are
+of each facet, and so does `FacetCoverage.ungraded`. When every judge call of a
+round fails and the round keeps nothing, the first error is raised.

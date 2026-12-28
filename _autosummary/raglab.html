@@ -29,22 +29,22 @@
     </style>
   </noscript>
   
-  <!-- Loaded before other Sphinx assets -->
-  <link href="../_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
-<link href="../_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+  
+  <link href="../_static/styles/theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=366ec14ee10bffa6bf17" rel=stylesheet>
 
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d75fae25" />
     <link rel="stylesheet" type="text/css" href="../_static/sphinx_autodoc_typehints.css?v=057ac668" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="../_static/epythet.css?v=05df9aa6" />
   
-  <!-- So that users can add custom icons -->
-  <script defer src="../_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
-  <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
-<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
+  
+  <script defer src="../_static/scripts/fontawesome.js?digest=366ec14ee10bffa6bf17"></script>
+  
+  <link rel=preload as=script href="../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
+<link rel=preload as=script href="../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="../_static/documentation_options.js?v=b360e4a1"></script>
+    <script src="../_static/documentation_options.js?v=171860b8"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.2.22" />
+  <meta name="docsearch:version" content="0.2.23" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -80,7 +80,8 @@
   
   
   
-  <dialog id="pst-search-dialog">
+  
+  <dialog id="pst-search-dialog" tabindex="-1">
     
 <form class="bd-search d-flex align-items-center"
       action="../search.html"
@@ -95,7 +96,7 @@
          autocorrect="off"
          autocapitalize="off"
          spellcheck="false"/>
-  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+  <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
 </form>
   </dialog>
 
@@ -164,10 +165,10 @@
         <div class="navbar-item navbar-persistent--container">
           
 
-<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
- <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
 </button>
         </div>
       
@@ -209,10 +210,10 @@
   
     <div class="navbar-persistent--mobile">
 
-<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-keyshortcuts="Control+K" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
- <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+ <span class="search-button__kbd-shortcut" aria-hidden="true"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
 </button>
     </div>
   
@@ -1236,7 +1237,7 @@ load is judged on its snippet.</p></li>
 :param refine: the back-edge policy <code class="docutils literal notranslate"><span class="pre">(task,</span> <span class="pre">graded)</span> <span class="pre">-&gt;</span> <span class="pre">SubTask</span> <span class="pre">|</span> <span class="pre">None</span></code>; by</p>
 <blockquote>
 <div><p>default none, so the loop stops after one round. The verdict is
-sufficient when it is <code class="docutils literal notranslate"><span class="pre">None</span></code> and something was kept.</p>
+sufficient when it is <code class="docutils literal notranslate"><span class="pre">None</span></code>, something was kept and no judge call raised.</p>
 </div></blockquote>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1247,11 +1248,12 @@ prompts).</p>
 <dd class="field-even"><p><a class="reference internal" href="raglab.agent.html#raglab.agent.Evaluator" title="raglab.agent.Evaluator"><em>Evaluator</em></a></p>
 </dd>
 </dl>
-<p>A candidate is judged the first time it appears in a pool for a goal, with one
-judge call, and its label is remembered for later rounds, so a kept hit is not
-re-judged (nor lost to a later failing call). A label given on a loaded body
-holds for every snippet of the artifact; with nothing to load, it holds for the
-judged snippet only, and another one is judged anew. A hit in
+<p>A label is remembered for the content that the judge was shown, for a goal: the
+same content costs no second judge call, in a later round or a later run, and is
+not lost to a later failing call. The body of each candidate is read again in every
+round, so a long-lived evaluator judges a body that changed anew. A label given on a
+body holds for every snippet of the artifact, also while the body does not load any
+more; without a body, the snippet is judged. A hit in
 <code class="docutils literal notranslate"><span class="pre">Judgement.relevant</span></code> has the judge’s quote, when it gave one and the result came
 without an <code class="docutils literal notranslate"><span class="pre">evidence_quote</span></code> of its own, in <code class="docutils literal notranslate"><span class="pre">metadata[&quot;evidence_quote&quot;]</span></code> and
 the span of the judged content that it copies in <code class="docutils literal notranslate"><span class="pre">metadata[&quot;evidence_text&quot;]</span></code>,
@@ -1260,8 +1262,9 @@ keyed by <code class="docutils literal notranslate"><span class="pre">artifact_i
 label. A reply that does not parse, or a judge call that raises, leaves the
 candidate ungraded (logged); when every judge call of a round raises and no
 candidate is kept on a label from an earlier one, the first error is re-raised
-rather than returning an empty round. This evaluator is for labelling a pool, not for
-cheap filtering.</p>
+rather than returning an empty round. A round in which a judge call raised is not
+sufficient, so when it keeps something from memory, a search follows. This evaluator
+is for labelling a pool, not for cheap filtering.</p>
 </dd></dl>
 
 <dl class="py function">
@@ -1743,9 +1746,9 @@ is not verifiable here.</p>
     </div>
   </div>
   
-  <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script defer src="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
-<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
+  
+  <script defer src="../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17"></script>
 
   <footer class="bd-footer">
 <div class="bd-footer__inner bd-page-width">
@@ -1757,7 +1760,7 @@ is not verifiable here.</p>
         <div class="footer-item">
 <p class="theme-version">
   <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
-  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.25.0.
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.26.0.
 </p></div>
       
     </div>
