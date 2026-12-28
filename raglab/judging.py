@@ -205,15 +205,13 @@ def _parse_label(out: Mapping[str, Any] | str, levels: Sequence[str]) -> GradedL
     )
 
 
-def _bodies(
-    hits: Sequence[Result], level: str, disclose_kwargs: Mapping[str, Any]
-) -> list[str | None]:
-    """Each hit's disclosed content at ``level``, None when nothing loads."""
+def _body(hit: Result, level: str, disclose_kwargs: Mapping[str, Any]) -> str | None:
+    """The hit's disclosed content at ``level``, None when nothing loads."""
     selection = ir.Selection(
-        selected=list(hits), candidates=list(hits), abstained=False, reason="graded"
+        selected=[hit], candidates=[hit], abstained=False, reason="graded"
     )
-    disclosed = ir.disclose(selection, level=level, **dict(disclose_kwargs))
-    return [d.body or None for d in disclosed]
+    (disclosed,) = ir.disclose(selection, level=level, **dict(disclose_kwargs))
+    return disclosed.body
 
 
 def _digest(content: str) -> str:
@@ -285,11 +283,11 @@ def make_graded_rubric_evaluator(
             prompts).
 
     A label is remembered for the content that the judge was shown, for a goal: the
-    same content costs no second judge call, in a later round or a later run, and a
-    kept hit is not lost to a later failing call. The body of each candidate is read
-    again in every round, so a long-lived evaluator judges a body that changed anew. A
-    label given on a body holds for every snippet of the artifact, also while the body
-    does not load any more; with no body so far, the snippet is judged. A hit in
+    same content costs no second judge call, in a later round or a later run, and is
+    not lost to a later failing call. The body of each candidate is read again in every
+    round, so a long-lived evaluator judges a body that changed anew. A label given on a
+    body holds for every snippet of the artifact, also while the body does not load any
+    more; without a body, the snippet is judged. A hit in
     ``Judgement.relevant`` has the judge's quote, when it gave one and the result came
     without an ``evidence_quote`` of its own, in ``metadata["evidence_quote"]`` and
     the span of the judged content that it copies in ``metadata["evidence_text"]``,
@@ -299,8 +297,8 @@ def make_graded_rubric_evaluator(
     candidate ungraded (logged); when every judge call of a round raises and no
     candidate is kept on a label from an earlier one, the first error is re-raised
     rather than returning an empty round. A round in which a judge call raised is not
-    sufficient, so what memory brought is then followed by a search. This evaluator is for labelling a pool, not for
-    cheap filtering.
+    sufficient, so when it keeps something from memory, a search follows. This evaluator
+    is for labelling a pool, not for cheap filtering.
     """
     levels = tuple(levels)
     for name, value in (
@@ -321,17 +319,17 @@ def make_graded_rubric_evaluator(
     def candidate(task: SubTask, hit: Result) -> tuple[str, str | None, str]:
         return task.goal, hit.source, hit.artifact_id
 
-    def load(task: SubTask, hits: Sequence[Result]) -> list[str | None]:
-        """The bodies of ``hits``; one that has a label may fail to load."""
+    def load(task: SubTask, hit: Result) -> str | None:
+        """The body of ``hit``; for one that has a label, the loader may fail."""
         try:
-            return _bodies(hits, disclose_level, disclose_kwargs)
+            return _body(hit, disclose_level, disclose_kwargs)
         except Exception as error:
-            new = [h for h in hits if candidate(task, h) not in on_body]
-            if len(new) == len(hits):
+            key = candidate(task, hit)
+            snippet = _digest(str(hit.text)[:max_content_chars])
+            if key not in on_body and (*key, snippet) not in memo:
                 raise
-            _log.warning("bodies not read again: %r", error)
-            read = iter(load(task, new) if new else ())
-            return [None if candidate(task, h) in on_body else next(read) for h in hits]
+            _log.warning("body of %s not read again: %r", hit.artifact_id, error)
+            return None
 
     def ask(**kwargs: Any) -> Mapping[str, Any] | str:
         if judge is not None:
@@ -345,13 +343,13 @@ def make_graded_rubric_evaluator(
         verdicts: list[tuple[Result, _Judged]] = []
         errors: list[Exception] = []
         asked = 0
-        for hit, body in zip(hits, load(task, hits) if hits else (), strict=True):
+        for hit, body in [(h, load(task, h)) for h in hits]:
             key = candidate(task, hit)
             content = str(body or hit.text)[:max_content_chars]
             memo_key = (*key, _digest(content))
-            judged = (
-                memo.get(memo_key) if body else on_body.get(key, memo.get(memo_key))
-            )
+            if body is not None:
+                on_body.pop(key, None)  # it may have been given on another body
+            judged = on_body.get(key, memo.get(memo_key))
             if judged is not None:
                 verdicts.append((hit, judged))
                 if body:

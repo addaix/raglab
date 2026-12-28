@@ -137,7 +137,8 @@ def label_corpus(
             ``calibration_offset``, ``disclose_kwargs``, ``rng``, ...).
 
     A candidate that the judge fails on has no label; a warning says how many there are
-    of each facet, and so does :attr:`FacetCoverage.ungraded`.
+    of each facet, and so does :attr:`FacetCoverage.ungraded`. When every judge call of a
+    round fails and the round keeps nothing, the first error is raised.
     """
     goals = _facet_goals(facets)
     levels = tuple(levels)

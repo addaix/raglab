@@ -158,3 +158,30 @@ def test_a_candidate_that_got_its_label_in_another_round_is_not_counted():
         reformulate=lambda goal, labels: "again",
     )
     assert result.coverage["f"].ungraded == 0 and result.coverage["f"].judged == 2
+
+
+def test_a_labelling_without_a_failure_does_not_warn():
+    import warnings
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        result = label_corpus(
+            None, facets=["graph drawing"], retriever=_retriever, judge=_judge
+        )
+    assert result.coverage["graph drawing"].ungraded == 0
+
+
+def test_a_label_of_one_facet_does_not_count_for_another():
+    def judge(*, goal, artifact_id, **kw):
+        if goal == "two" and artifact_id == "graphy":
+            raise OSError("limit reached")
+        return _judge(goal=goal, artifact_id=artifact_id, **kw)
+
+    with pytest.warns(UserWarning, match=r"\(two: 1\)"):
+        result = label_corpus(
+            None,
+            facets=["one", "two"],
+            retriever=lambda query, **kw: _retriever("graph data structures") + _retriever("network layout algorithms"),
+            judge=judge,
+        )
+    assert [result.coverage[f].ungraded for f in ("one", "two")] == [0, 1]
