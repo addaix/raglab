@@ -724,7 +724,7 @@ def test_a_changed_part_beside_one_that_is_not_known_changes_only_itself_elsewhe
     assert _texts(store, "dogs") == {"a": "NEW", "b": "line"}
 
 
-def test_a_backend_that_cannot_be_listed_costs_no_answer():
+def test_a_backend_that_cannot_be_listed_costs_no_answer(caplog):
     class NoList(dict):
         def __iter__(self):
             raise PermissionError("no listing")
@@ -732,6 +732,7 @@ def test_a_backend_that_cannot_be_listed_costs_no_answer():
     store = _remembering("q", _part(3, "OLD"), _hit("b"))
     store.backend = NoList(store.backend)
     assert _swept(store, _part(3, "NEW"), evaluator=_refusing("NEW")) == ["text b"]
+    assert _texts(store, "q")["a"] == "NEW" and "no listing" in caplog.text
 
 
 def test_a_run_log_can_write_a_refused_hit_as_json():
@@ -739,7 +740,7 @@ def test_a_run_log_can_write_a_refused_hit_as_json():
 
     lines = []
     store = _remembering("q", _part(3, "OLD"))
-    new = replace(_part(3, "NEW"), metadata=None)
+    new = replace(_part(np.int64(3), "NEW"), metadata=None)
     _swept(
         store,
         new,
@@ -747,7 +748,8 @@ def test_a_run_log_can_write_a_refused_hit_as_json():
         run_log=lambda record: lines.append(json.dumps(record.to_dict())),
     )
     (pair,) = json.loads(lines[-1])["replaced"]
-    assert [(h["surface_index"], h["text"]) for h in pair] == [(3, "OLD"), (3, "NEW")]
+    same = {"source": "s", "artifact_id": "a", "surface_index": 3}
+    assert pair == [{**same, "text": "OLD"}, {**same, "text": "NEW"}]
 
 
 def test_a_later_sub_task_recalls_the_corrected_text():
@@ -971,3 +973,15 @@ def test_a_label_is_for_one_goal_and_one_source():
 def test_a_body_that_is_not_valid_unicode_is_judged():
     judged = []
     assert _levels(_grader(_Bodies(a="answer: \ud800"), judged), _with_id("a"))
+
+
+def test_a_sufficient_round_is_the_last_one_also_with_a_refinement():
+    log = []
+
+    def evaluator(task, pool):
+        return Judgement(relevant=pool, sufficient=True, refinement=SubTask("more", ("s",)))
+
+    make_search_agent(
+        {"s": lambda query, **kw: [_hit("b")]}, evaluator=evaluator, run_log=log.append
+    )("q")
+    assert [r.round for r in log] == [0]

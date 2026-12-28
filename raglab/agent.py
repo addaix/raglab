@@ -251,8 +251,15 @@ class RoundRecord:
         """
 
         def part(hit: Result) -> dict:
-            names = ("source", "artifact_id", "surface_index", "text")
-            return {name: getattr(hit, name) for name in names}
+            index = hit.surface_index
+            return {
+                "source": hit.source,
+                "artifact_id": hit.artifact_id,
+                "surface_index": None
+                if index is None
+                else int(index),  # may be numpy's
+                "text": hit.text,
+            }
 
         return {
             "purpose": self.purpose,

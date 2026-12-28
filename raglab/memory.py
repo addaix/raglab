@@ -239,7 +239,8 @@ class PurposeStore(MutableMapping):
         loses its confidence, which was in the old text. This corrects what is there, so
         it does not go through the ``write_strategy``; it reads and rewrites whole
         records, so another agent that writes one at that moment may lose its write. A
-        later sub-task of the same run recalls the text as corrected.
+        later sub-task of the same run recalls the text as corrected (not with
+        ``MultiAgentAgent``, which reads the memory before any sub-task starts).
         """
         if record.replaced:
             self._bring_up_to_date(record.purpose, record.replaced)
