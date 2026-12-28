@@ -238,7 +238,8 @@ class PurposeStore(MutableMapping):
         gives the line that matches the query. The unit keeps its date and importance, and
         loses its confidence, which was in the old text. This corrects what is there, so
         it does not go through the ``write_strategy``; it reads and rewrites whole
-        records, so another process that writes one at that moment may lose its write.
+        records, so another agent that writes one at that moment may lose its write. A
+        later sub-task of the same run recalls the text as corrected.
         """
         if record.replaced:
             self._bring_up_to_date(record.purpose, record.replaced)
@@ -308,7 +309,12 @@ class PurposeStore(MutableMapping):
                 return unit
             return replace(unit, hit=json_clean(new.to_dict()), confidence=None)
 
-        for pid in list(self.backend) if everywhere else [own]:
+        try:
+            pids = list(self.backend) if everywhere else [own]
+        except Exception as error:  # a backend that answers by key only
+            _log.warning("only purpose %s is brought up to date: %r", own, error)
+            pids = [own]
+        for pid in pids:
             try:
                 before = self._units(pid)
                 units = [updated(u, here if pid == own else everywhere) for u in before]

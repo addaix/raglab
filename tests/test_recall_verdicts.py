@@ -697,3 +697,73 @@ def test_a_refused_hit_that_is_no_json_costs_no_answer():
     new = replace(_part(3, "NEW"), metadata=None)
     assert _swept(store, new, evaluator=_refusing("NEW")) == ["text b"]
     assert _texts(store, "q")["a"] == "OLD"
+
+
+@pytest.mark.parametrize("sufficient, refined", [(False, False), (True, True), (False, True)])
+def test_the_store_is_corrected_however_the_run_ends(sufficient, refined):
+    from raglab import Budget
+
+    store = _remembering("q", _part(3, "OLD"))
+
+    def evaluator(task, pool):
+        again = SubTask("more", task.sources) if refined else None
+        done = sufficient and "OLD" not in [h.text for h in pool]
+        return Judgement(relevant=[], sufficient=done, refinement=again)
+
+    _swept(store, _part(3, "NEW"), evaluator=evaluator, budget=Budget(max_rounds=2))
+    assert _texts(store, "q") == {"a": "NEW"}
+
+
+def test_a_changed_part_beside_one_that_is_not_known_changes_only_itself_elsewhere():
+    known, unknown = _part(3, "OLD"), replace(_part(None, "line"), artifact_id="b")
+    store = _remembering("q", known, unknown)
+    store.write("dogs", [ExtractionUnit("dogs", h.to_dict(), 2.0) for h in (known, unknown)])
+    today = [_part(3, "NEW"), replace(_part(None, "another line"), artifact_id="b")]
+    _swept(store, *today, evaluator=_refusing("NEW", "another line"))
+    assert _texts(store, "q") == {"a": "NEW", "b": "another line"}
+    assert _texts(store, "dogs") == {"a": "NEW", "b": "line"}
+
+
+def test_a_backend_that_cannot_be_listed_costs_no_answer():
+    class NoList(dict):
+        def __iter__(self):
+            raise PermissionError("no listing")
+
+    store = _remembering("q", _part(3, "OLD"), _hit("b"))
+    store.backend = NoList(store.backend)
+    assert _swept(store, _part(3, "NEW"), evaluator=_refusing("NEW")) == ["text b"]
+
+
+def test_a_run_log_can_write_a_refused_hit_as_json():
+    import json
+
+    lines = []
+    store = _remembering("q", _part(3, "OLD"))
+    new = replace(_part(3, "NEW"), metadata=None)
+    _swept(
+        store,
+        new,
+        evaluator=_refusing("NEW"),
+        run_log=lambda record: lines.append(json.dumps(record.to_dict())),
+    )
+    (pair,) = json.loads(lines[-1])["replaced"]
+    assert [(h["surface_index"], h["text"]) for h in pair] == [(3, "OLD"), (3, "NEW")]
+
+
+def test_a_later_sub_task_recalls_the_corrected_text():
+    from raglab import Budget
+
+    store, seen = _remembering("q", _part(3, "OLD")), []
+
+    def evaluator(task, pool):
+        seen.append([h.text for h in pool])
+        return Judgement(relevant=[], sufficient=False)
+
+    make_search_agent(
+        {"s": lambda query, **kw: [_part(3, "NEW")]},
+        planner=lambda query, sources: [SubTask("q", ("s",)), SubTask("q", ("s",))],
+        evaluator=evaluator,
+        memory=store,
+        budget=Budget(max_rounds=1),
+    )("q")
+    assert seen == [["OLD"], ["NEW"], ["NEW"], ["NEW"]]

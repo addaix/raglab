@@ -244,7 +244,16 @@ class RoundRecord:
     replaced: tuple[tuple[Result, Result], ...] = ()
 
     def to_dict(self) -> dict:
-        """JSON-clean form: hits via ``SearchHit.to_dict``, labels as plain dicts."""
+        """JSON-clean form: hits via ``SearchHit.to_dict``, labels as plain dicts.
+
+        Of the hits in ``replaced``, which the evaluator may have refused, only which
+        part they are and its text.
+        """
+
+        def part(hit: Result) -> dict:
+            names = ("source", "artifact_id", "surface_index", "text")
+            return {name: getattr(hit, name) for name in names}
+
         return {
             "purpose": self.purpose,
             "round": self.round,
@@ -255,7 +264,7 @@ class RoundRecord:
             "committed": [h.to_dict() for h in self.committed],
             "graded": {aid: asdict(label) for aid, label in self.graded.items()},
             "recalled": [h.to_dict() for h in self.recalled],
-            "replaced": [[h.to_dict() for h in pair] for pair in self.replaced],
+            "replaced": [[part(h) for h in pair] for pair in self.replaced],
         }
 
 
