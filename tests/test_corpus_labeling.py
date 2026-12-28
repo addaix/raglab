@@ -115,3 +115,73 @@ def test_custom_levels_need_their_own_level_names():
                           levels=("hi", "lo"), coverage_level="hi",
                           unsupported_cap="lo", relevant_level="hi")
     assert sorted(result.at_least("hi")) == ["au", "graphy"]
+
+
+def test_a_judge_that_fails_in_a_later_round_is_counted_and_named():
+    def judge(*, artifact_id, **kw):
+        if artifact_id == "layout":
+            raise OSError("limit reached")
+        return _judge(artifact_id=artifact_id, **kw)
+
+    with pytest.warns(UserWarning, match=r"without a label .*structures: 1\b") as caught:
+        result = label_corpus(
+            None,
+            facets={"structures": "graph data structures", "drawing": "graph drawing"},
+            retriever=lambda query, **kw: _retriever(query) or _retriever("network layout algorithms"),
+            judge=judge,
+            reformulate=lambda goal, labels: f"more on {goal}" if "structures" in goal else None,
+            min_covered=2,
+        )
+    assert len(caught) == 1 and "drawing" not in str(caught[0].message)
+    thin = result.coverage["structures"]
+    assert (thin.judged, thin.covered, thin.rounds, thin.ungraded) == (2, 1, 2, 1)
+    assert result.coverage["drawing"].ungraded == 0
+
+
+def test_a_candidate_that_got_its_label_in_another_round_is_not_counted():
+    replies = iter([OSError("limit reached"), None, None])
+
+    def judge(**kw):
+        error = next(replies)
+        if error:
+            raise error
+        return _judge(**kw)
+
+    index = {"q": ["decoder", "au"], "again": ["decoder"]}
+    result = label_corpus(
+        None,
+        facets={"f": "q"},
+        retriever=lambda query, **kw: [
+            SearchHit(aid, "k", 1.0, DOCS[aid], {}) for aid in index[query]
+        ],
+        judge=judge,
+        reformulate=lambda goal, labels: "again",
+    )
+    assert result.coverage["f"].ungraded == 0 and result.coverage["f"].judged == 2
+
+
+def test_a_labelling_without_a_failure_does_not_warn():
+    import warnings
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        result = label_corpus(
+            None, facets=["graph drawing"], retriever=_retriever, judge=_judge
+        )
+    assert result.coverage["graph drawing"].ungraded == 0
+
+
+def test_a_label_of_one_facet_does_not_count_for_another():
+    def judge(*, goal, artifact_id, **kw):
+        if goal == "two" and artifact_id == "graphy":
+            raise OSError("limit reached")
+        return _judge(goal=goal, artifact_id=artifact_id, **kw)
+
+    with pytest.warns(UserWarning, match=r"\(two: 1\)"):
+        result = label_corpus(
+            None,
+            facets=["one", "two"],
+            retriever=lambda query, **kw: _retriever("graph data structures") + _retriever("network layout algorithms"),
+            judge=judge,
+        )
+    assert [result.coverage[f].ungraded for f in ("one", "two")] == [0, 1]
