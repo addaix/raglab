@@ -346,7 +346,7 @@ Produce the final ordering over the (cross-source) merged results.
 
 alias of `SearchHit`
 
-### *class* raglab.RoundRecord(purpose, round, goal, sources, sufficient, refinement, committed, graded=dict(), recalled=())
+### *class* raglab.RoundRecord(purpose, round, goal, sources, sufficient, refinement, committed, graded=dict(), recalled=(), replaced=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -361,10 +361,17 @@ carries fused scores, so neither does the record. Round `-1` is the recall
 round of an agent with a `memory`: its pool was recalled, not swept.
 `recalled` is the part of `committed` that only that memory brought: no round
 of this run’s sweep found it, or only without the text that the memory has.
+`replaced`, in the record of a sub-task’s last round, pairs each hit of that
+memory whose text the sweep of all rounds found changed with today’s hit of the same
+part, whatever the evaluator made of either: a store can bring what it holds up to
+date.
 
 #### to_dict()
 
 JSON-clean form: hits via `SearchHit.to_dict`, labels as plain dicts.
+
+Of the hits in `replaced`, which the evaluator may have refused, only which
+part they are and its text.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

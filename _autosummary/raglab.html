@@ -44,7 +44,7 @@
   <link rel=preload as=script href="../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
 <link rel=preload as=script href="../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="../_static/documentation_options.js?v=171860b8"></script>
+    <script src="../_static/documentation_options.js?v=dc91f075"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.2.23" />
+  <meta name="docsearch:version" content="0.2.24" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -917,7 +917,7 @@ Fractions of a second may be present if the system clock provides them.</p>
 
 <dl class="py class">
 <dt class="sig sig-object py" id="raglab.RoundRecord">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">raglab.</span></span><span class="sig-name descname"><span class="pre">RoundRecord</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">purpose</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">round</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">goal</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sources</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sufficient</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">refinement</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">committed</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">graded</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">dict()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">recalled</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/raglab/agent.html#RoundRecord"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#raglab.RoundRecord" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">raglab.</span></span><span class="sig-name descname"><span class="pre">RoundRecord</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">purpose</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">round</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">goal</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sources</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sufficient</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">refinement</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">committed</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">graded</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">dict()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">recalled</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">replaced</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/raglab/agent.html#RoundRecord"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#raglab.RoundRecord" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>What one round of the loop decided: the run-log’s unit (raglab#6).</p>
 <p>Written at the evaluator’s judgement point, it is the single record shape that
@@ -928,13 +928,19 @@ hits the evaluator kept, with their <strong>raw</strong> per-source magnitudes: 
 carries fused scores, so neither does the record. Round <code class="docutils literal notranslate"><span class="pre">-1</span></code> is the recall
 round of an agent with a <code class="docutils literal notranslate"><span class="pre">memory</span></code>: its pool was recalled, not swept.
 <code class="docutils literal notranslate"><span class="pre">recalled</span></code> is the part of <code class="docutils literal notranslate"><span class="pre">committed</span></code> that only that memory brought: no round
-of this run’s sweep found it, or only without the text that the memory has.</p>
+of this run’s sweep found it, or only without the text that the memory has.
+<code class="docutils literal notranslate"><span class="pre">replaced</span></code>, in the record of a sub-task’s last round, pairs each hit of that
+memory whose text the sweep of all rounds found changed with today’s hit of the same
+part, whatever the evaluator made of either: a store can bring what it holds up to
+date.</p>
 <dl class="field-list simple">
 </dl>
 <dl class="py method">
 <dt class="sig sig-object py" id="raglab.RoundRecord.to_dict">
 <span class="sig-name descname"><span class="pre">to_dict</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/raglab/agent.html#RoundRecord.to_dict"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#raglab.RoundRecord.to_dict" title="Link to this definition">#</a></dt>
 <dd><p>JSON-clean form: hits via <code class="docutils literal notranslate"><span class="pre">SearchHit.to_dict</span></code>, labels as plain dicts.</p>
+<p>Of the hits in <code class="docutils literal notranslate"><span class="pre">replaced</span></code>, which the evaluator may have refused, only which
+part they are and its text.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>

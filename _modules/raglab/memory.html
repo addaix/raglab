@@ -41,7 +41,7 @@
   <link rel=preload as=script href="../../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
 <link rel=preload as=script href="../../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="../../_static/documentation_options.js?v=171860b8"></script>
+    <script src="../../_static/documentation_options.js?v=dc91f075"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.2.23" />
+  <meta name="docsearch:version" content="0.2.24" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -720,7 +720,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">Without memory, everything a run learned dies when it returns. A :class:`PurposeStore`</span>
 <span class="sd">keeps the precipitate: the hits each run found and committed to, as :class:`ExtractionUnit` s</span>
 <span class="sd">keyed by purpose, carrying their provenance (``(source, artifact_id)`` plus the whole</span>
-<span class="sd">``SearchHit.to_dict()``, raw magnitudes only).</span>
+<span class="sd">``SearchHit.to_dict()``, raw magnitudes only). When a later run finds that the text of</span>
+<span class="sd">one changed, today's text takes its place (:meth:`PurposeStore.__call__` says where).</span>
 
 <span class="sd">It is a :class:`~raglab.agent.RunLog` sink (writes come from the run-log's</span>
 <span class="sd">:class:`~raglab.agent.RoundRecord` s, the one shared record shape) and a</span>
@@ -745,10 +746,11 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">MutableMapping</span><span class="p">,</span> <span class="n">Sequence</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">asdict</span><span class="p">,</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">asdict</span><span class="p">,</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span><span class="p">,</span> <span class="n">replace</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Protocol</span><span class="p">,</span> <span class="n">runtime_checkable</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">.agent</span><span class="w"> </span><span class="kn">import</span> <span class="n">Result</span><span class="p">,</span> <span class="n">RoundRecord</span>
@@ -757,6 +759,8 @@ window.runMermaid = runMermaid;</script>
 
 <span class="n">DFLT_HALF_LIFE_SECONDS</span> <span class="o">=</span> <span class="mi">30</span> <span class="o">*</span> <span class="mi">24</span> <span class="o">*</span> <span class="mf">3600.0</span>
 <span class="n">DFLT_MIN_RELEVANCE</span> <span class="o">=</span> <span class="mf">0.8</span>
+
+<span class="n">_log</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_json_default</span><span class="p">(</span><span class="n">obj</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
@@ -917,6 +921,10 @@ window.runMermaid = runMermaid;</script>
 <span class="n">relevance_recency_reader</span> <span class="o">=</span> <span class="n">make_relevance_recency_reader</span><span class="p">()</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_part_and_text</span><span class="p">(</span><span class="n">hit</span><span class="p">:</span> <span class="n">Result</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+    <span class="k">return</span> <span class="n">hit</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="n">hit</span><span class="o">.</span><span class="n">artifact_id</span><span class="p">,</span> <span class="n">hit</span><span class="o">.</span><span class="n">surface_index</span><span class="p">,</span> <span class="n">hit</span><span class="o">.</span><span class="n">text</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_cosine</span><span class="p">(</span><span class="n">u</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">float</span><span class="p">],</span> <span class="n">v</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">float</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
     <span class="n">norm</span> <span class="o">=</span> <span class="n">math</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="nb">sum</span><span class="p">(</span><span class="n">x</span> <span class="o">*</span> <span class="n">x</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">u</span><span class="p">))</span> <span class="o">*</span> <span class="n">math</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="nb">sum</span><span class="p">(</span><span class="n">x</span> <span class="o">*</span> <span class="n">x</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">v</span><span class="p">))</span>
     <span class="k">return</span> <span class="nb">sum</span><span class="p">(</span><span class="n">x</span> <span class="o">*</span> <span class="n">y</span> <span class="k">for</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">u</span><span class="p">,</span> <span class="n">v</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span> <span class="o">/</span> <span class="n">norm</span> <span class="k">if</span> <span class="n">norm</span> <span class="k">else</span> <span class="mf">0.0</span>
@@ -980,7 +988,21 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        ``round &lt; 0``) are not journaled: re-writing them would reset their recency and</span>
 <span class="sd">        copy a related purpose's units into this one. So a store used as the ``run_log``</span>
 <span class="sd">        of an agent with another ``memory`` does not get them.</span>
+
+<span class="sd">        A remembered text that the sweep found changed (``record.replaced``) is changed</span>
+<span class="sd">        here too, also when the evaluator refused today's: the next run then judges</span>
+<span class="sd">        today's text, not the old one. It is changed in every purpose that holds it when</span>
+<span class="sd">        both hits say which part they are (``surface_index``), else in the record's own:</span>
+<span class="sd">        another purpose may have another line of the same text, as from a retriever that</span>
+<span class="sd">        gives the line that matches the query. The unit keeps its date and importance, and</span>
+<span class="sd">        loses its confidence, which was in the old text. This corrects what is there, so</span>
+<span class="sd">        it does not go through the ``write_strategy``; it reads and rewrites whole</span>
+<span class="sd">        records, so another agent that writes one at that moment may lose its write. A</span>
+<span class="sd">        later sub-task of the same run recalls the text as corrected (not with</span>
+<span class="sd">        ``MultiAgentAgent``, which reads the memory before any sub-task starts).</span>
 <span class="sd">        """</span>
+        <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">replaced</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_bring_up_to_date</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">purpose</span><span class="p">,</span> <span class="n">record</span><span class="o">.</span><span class="n">replaced</span><span class="p">)</span>
         <span class="n">recalled</span> <span class="o">=</span> <span class="p">{(</span><span class="n">h</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="n">h</span><span class="o">.</span><span class="n">artifact_id</span><span class="p">)</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">record</span><span class="o">.</span><span class="n">recalled</span><span class="p">}</span>
         <span class="n">added</span> <span class="o">=</span> <span class="p">[</span>
             <span class="n">h</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">record</span><span class="o">.</span><span class="n">committed</span> <span class="k">if</span> <span class="p">(</span><span class="n">h</span><span class="o">.</span><span class="n">source</span><span class="p">,</span> <span class="n">h</span><span class="o">.</span><span class="n">artifact_id</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">recalled</span>
@@ -1025,6 +1047,45 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">backend</span><span class="p">)</span>
 
     <span class="c1"># --- internals --------------------------------------------------------- #</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_bring_up_to_date</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">purpose</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">replaced</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Result</span><span class="p">,</span> <span class="n">Result</span><span class="p">]]</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Put today's hit in the units that hold the remembered one."""</span>
+        <span class="n">own</span> <span class="o">=</span> <span class="n">purpose_id</span><span class="p">(</span><span class="n">purpose</span><span class="p">)</span>
+        <span class="n">everywhere</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="n">_part_and_text</span><span class="p">(</span><span class="n">old</span><span class="p">):</span> <span class="n">new</span>
+            <span class="k">for</span> <span class="n">old</span><span class="p">,</span> <span class="n">new</span> <span class="ow">in</span> <span class="n">replaced</span>
+            <span class="k">if</span> <span class="kc">None</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="n">old</span><span class="o">.</span><span class="n">surface_index</span><span class="p">,</span> <span class="n">new</span><span class="o">.</span><span class="n">surface_index</span><span class="p">)</span>
+        <span class="p">}</span>
+        <span class="n">here</span> <span class="o">=</span> <span class="p">{</span><span class="n">_part_and_text</span><span class="p">(</span><span class="n">old</span><span class="p">):</span> <span class="n">new</span> <span class="k">for</span> <span class="n">old</span><span class="p">,</span> <span class="n">new</span> <span class="ow">in</span> <span class="n">replaced</span><span class="p">}</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">updated</span><span class="p">(</span><span class="n">unit</span><span class="p">:</span> <span class="n">ExtractionUnit</span><span class="p">,</span> <span class="n">todays</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ExtractionUnit</span><span class="p">:</span>
+            <span class="n">hit</span> <span class="o">=</span> <span class="n">unit</span><span class="o">.</span><span class="n">hit</span>
+            <span class="n">new</span> <span class="o">=</span> <span class="n">todays</span><span class="o">.</span><span class="n">get</span><span class="p">(</span>
+                <span class="p">(</span><span class="o">*</span><span class="n">unit</span><span class="o">.</span><span class="n">identity</span><span class="p">,</span> <span class="n">hit</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"surface_index"</span><span class="p">),</span> <span class="n">hit</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"text"</span><span class="p">))</span>
+            <span class="p">)</span>
+            <span class="k">if</span> <span class="n">new</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">return</span> <span class="n">unit</span>
+            <span class="k">return</span> <span class="n">replace</span><span class="p">(</span><span class="n">unit</span><span class="p">,</span> <span class="n">hit</span><span class="o">=</span><span class="n">json_clean</span><span class="p">(</span><span class="n">new</span><span class="o">.</span><span class="n">to_dict</span><span class="p">()),</span> <span class="n">confidence</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">pids</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">backend</span><span class="p">)</span> <span class="k">if</span> <span class="n">everywhere</span> <span class="k">else</span> <span class="p">[</span><span class="n">own</span><span class="p">]</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>  <span class="c1"># a backend that answers by key only</span>
+            <span class="n">_log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"only purpose </span><span class="si">%s</span><span class="s2"> is brought up to date: </span><span class="si">%r</span><span class="s2">"</span><span class="p">,</span> <span class="n">own</span><span class="p">,</span> <span class="n">error</span><span class="p">)</span>
+            <span class="n">pids</span> <span class="o">=</span> <span class="p">[</span><span class="n">own</span><span class="p">]</span>
+        <span class="k">for</span> <span class="n">pid</span> <span class="ow">in</span> <span class="n">pids</span><span class="p">:</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">before</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_units</span><span class="p">(</span><span class="n">pid</span><span class="p">)</span>
+                <span class="n">units</span> <span class="o">=</span> <span class="p">[</span><span class="n">updated</span><span class="p">(</span><span class="n">u</span><span class="p">,</span> <span class="n">here</span> <span class="k">if</span> <span class="n">pid</span> <span class="o">==</span> <span class="n">own</span> <span class="k">else</span> <span class="n">everywhere</span><span class="p">)</span> <span class="k">for</span> <span class="n">u</span> <span class="ow">in</span> <span class="n">before</span><span class="p">]</span>
+                <span class="k">if</span> <span class="n">units</span> <span class="o">!=</span> <span class="n">before</span><span class="p">:</span>
+                    <span class="n">record</span> <span class="o">=</span> <span class="p">{</span>
+                        <span class="o">**</span><span class="bp">self</span><span class="o">.</span><span class="n">backend</span><span class="p">[</span><span class="n">pid</span><span class="p">],</span>
+                        <span class="s2">"units"</span><span class="p">:</span> <span class="p">[</span><span class="n">u</span><span class="o">.</span><span class="n">to_dict</span><span class="p">()</span> <span class="k">for</span> <span class="n">u</span> <span class="ow">in</span> <span class="n">units</span><span class="p">],</span>
+                    <span class="p">}</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">backend</span><span class="p">[</span><span class="n">pid</span><span class="p">]</span> <span class="o">=</span> <span class="n">record</span>
+            <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>  <span class="c1"># a correction must not cost the run its answer</span>
+                <span class="n">_log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"purpose </span><span class="si">%s</span><span class="s2"> not brought up to date: </span><span class="si">%r</span><span class="s2">"</span><span class="p">,</span> <span class="n">pid</span><span class="p">,</span> <span class="n">error</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_units</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">pid</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">ExtractionUnit</span><span class="p">]:</span>
         <span class="n">rec</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">backend</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">pid</span><span class="p">)</span>

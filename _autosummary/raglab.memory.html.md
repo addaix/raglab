@@ -7,7 +7,8 @@ sees *purpose* (the sub-task goal, the refinement chain, the evaluator’s verdi
 Without memory, everything a run learned dies when it returns. A [`PurposeStore`](#raglab.memory.PurposeStore)
 keeps the precipitate: the hits each run found and committed to, as [`ExtractionUnit`](#raglab.memory.ExtractionUnit) s
 keyed by purpose, carrying their provenance (`(source, artifact_id)` plus the whole
-`SearchHit.to_dict()`, raw magnitudes only).
+`SearchHit.to_dict()`, raw magnitudes only). When a later run finds that the text of
+one changed, today’s text takes its place (`PurposeStore.__call__()` says where).
 
 It is a [`RunLog`](raglab.html.md#raglab.RunLog) sink (writes come from the run-log’s
 [`RoundRecord`](raglab.html.md#raglab.RoundRecord) s, the one shared record shape) and a

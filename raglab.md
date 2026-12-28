@@ -1,4 +1,4 @@
-> built 2026-12-28 16:09 UTC from 638c344 (main) · raglab 0.2.23. Details: build_info.json
+> built 2026-12-28 16:21 UTC from 66a316c (main) · raglab 0.2.24. Details: build_info.json
 
 # index.html.md
 
@@ -594,7 +594,7 @@ Produce the final ordering over the (cross-source) merged results.
 
 alias of `SearchHit`
 
-### *class* raglab.RoundRecord(purpose, round, goal, sources, sufficient, refinement, committed, graded=dict(), recalled=())
+### *class* raglab.RoundRecord(purpose, round, goal, sources, sufficient, refinement, committed, graded=dict(), recalled=(), replaced=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -609,10 +609,17 @@ carries fused scores, so neither does the record. Round `-1` is the recall
 round of an agent with a `memory`: its pool was recalled, not swept.
 `recalled` is the part of `committed` that only that memory brought: no round
 of this run’s sweep found it, or only without the text that the memory has.
+`replaced`, in the record of a sub-task’s last round, pairs each hit of that
+memory whose text the sweep of all rounds found changed with today’s hit of the same
+part, whatever the evaluator made of either: a store can bring what it holds up to
+date.
 
 #### to_dict()
 
 JSON-clean form: hits via `SearchHit.to_dict`, labels as plain dicts.
+
+Of the hits in `replaced`, which the evaluator may have refused, only which
+part they are and its text.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -2150,7 +2157,8 @@ sees *purpose* (the sub-task goal, the refinement chain, the evaluator’s verdi
 Without memory, everything a run learned dies when it returns. A [`PurposeStore`](_autosummary/raglab.memory.html.md#raglab.memory.PurposeStore)
 keeps the precipitate: the hits each run found and committed to, as [`ExtractionUnit`](_autosummary/raglab.memory.html.md#raglab.memory.ExtractionUnit) s
 keyed by purpose, carrying their provenance (`(source, artifact_id)` plus the whole
-`SearchHit.to_dict()`, raw magnitudes only).
+`SearchHit.to_dict()`, raw magnitudes only). When a later run finds that the text of
+one changed, today’s text takes its place (`PurposeStore.__call__()` says where).
 
 It is a [`RunLog`](_autosummary/raglab.html.md#raglab.RunLog) sink (writes come from the run-log’s
 [`RoundRecord`](_autosummary/raglab.html.md#raglab.RoundRecord) s, the one shared record shape) and a
@@ -2645,18 +2653,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-28 16:09 UTC** from commit 638c344 on branch main, for **raglab 0.2.23** (from pyproject.toml).
+This documentation was built on **2026-12-28 16:21 UTC** from commit 66a316c on branch main, for **raglab 0.2.24** (from pyproject.toml).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.2.23) is behind the latest release on PyPI (0.2.24): `pip install raglab` gives newer code than these docs describe.
+- The documented version (0.2.24) is behind the latest release on PyPI (0.2.25): `pip install raglab` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 638c3445757e16791bbb999833a46bb48bc6315b |
+| Commit              | 66a316cb54da5b4752eedabd8ca03b6a4fdafa31 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -2667,9 +2675,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/raglab                                                                 |
-| Run          | 52333181306                                                                   |
+| Run          | 52335312502                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 638c3445757e16791bbb999833a46bb48bc6315b (in the history of the built commit) |
+| Event commit | 66a316cb54da5b4752eedabd8ca03b6a4fdafa31 (in the history of the built commit) |
 
 ## Tools
 
@@ -2694,13 +2702,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.2.24, newer than the documented version (0.2.23).
+Latest release: 0.2.25, newer than the documented version (0.2.24).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/raglab && cd raglab
-git checkout 638c3445757e16791bbb999833a46bb48bc6315b
+git checkout 66a316cb54da5b4752eedabd8ca03b6a4fdafa31
 pip install "epythet==0.2.36"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
