@@ -201,7 +201,7 @@ def _down_from(call, calls):
 
 def test_a_judge_that_is_down_for_a_later_facet_leaves_the_labels():
     calls = []
-    with pytest.warns(UserWarning, match=r"reached at 3.*reached at 4.*drawing: 1, layouts: 1\."):
+    with pytest.warns(UserWarning, match=r"reached at 3.*reached at 4.*drawing: 1, layouts: 1\.") as caught:
         result = label_corpus(
             None,
             facets={
@@ -214,6 +214,7 @@ def test_a_judge_that_is_down_for_a_later_facet_leaves_the_labels():
             reformulate=lambda goal, labels: f"more on {goal}",
         )
     assert set(result.labels) == {"graphy", "au"} and len(calls) == 4
+    assert len(caught) == 1
     assert result.coverage["structures"].sufficient
     for facet in ("drawing", "layouts"):
         c = result.coverage[facet]

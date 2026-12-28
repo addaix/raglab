@@ -14,7 +14,7 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 - The graded evaluator judges a body that changed anew, also in a long-lived evaluator. For that it reads the body of each candidate in every round, not once; it makes no second judge call for content that it has judged
 - A round in which a call of the graded evaluator's judge raised is not sufficient: a run with a memory then searches, where it answered from memory with a line in the log
 - `label_corpus` warns about candidates that the judge failed on, with their number in `FacetCoverage.ungraded`
-- `label_corpus` keeps the labels it has when the judge fails, or a document cannot be read, for a whole later round, and warns with the error; it raised. Without any label it raises as before. A caller that retries on the error looks at `FacetCoverage.ungraded`
+- `label_corpus` keeps the labels it has when the judge fails, or a document cannot be read, for a whole later round, and warns with the error; it raised. Without any label it raises as before. A caller that retries on the error looks for the warning; `FacetCoverage.ungraded` counts the candidates without a label
 
 ## [0.2.25] - 2026-12-28
 
