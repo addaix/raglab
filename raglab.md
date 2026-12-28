@@ -1,4 +1,4 @@
-> built 2026-12-28 16:21 UTC from 66a316c (main) · raglab 0.2.24. Details: build_info.json
+> built 2026-12-28 16:37 UTC from c3b5b0c (main) · raglab 0.2.26. Details: build_info.json
 
 # index.html.md
 
@@ -2498,7 +2498,8 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 How well one facet was covered: candidates judged, those at the coverage level, rounds run.
 
 `ungraded` counts the candidates offered to the judge that have no label: its call
-raised, or its reply did not parse. A facet that has some may look thinner than it is.
+raised, its reply did not parse, or a document of that round could not be read. A
+facet that has some may look thinner than it is.
 
 ### raglab.recipes.label_corpus(corpus, \*, facets, retriever=None, formulator=<function identity_formulator>, judge=None, reformulate=None, levels=('core', 'strong', 'uses-tools', 'tangential', 'none'), coverage_level='strong', min_covered=1, budget=None, k=50, \*\*evaluator_kwargs)
 
@@ -2529,7 +2530,11 @@ Label `corpus` for each of `facets` with a graded judge; see the module.
 
 A candidate that the judge fails on has no label; a warning says how many there are
 of each facet, and so does `FacetCoverage.ungraded`. When every judge call of a
-round fails and the round keeps nothing, the first error is raised.
+round fails and the round keeps nothing, or a document of it cannot be read, the
+error is raised if there is no label yet. Else the labels are kept: the candidates of
+that round that have none count as ungraded, a warning names the error, the facet
+gets no new query, and the next facet is tried. An error of the retriever, the
+formulator or `reformulate` is raised at any time.
 
 ### Modules
 
@@ -2591,7 +2596,8 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 How well one facet was covered: candidates judged, those at the coverage level, rounds run.
 
 `ungraded` counts the candidates offered to the judge that have no label: its call
-raised, or its reply did not parse. A facet that has some may look thinner than it is.
+raised, its reply did not parse, or a document of that round could not be read. A
+facet that has some may look thinner than it is.
 
 ### raglab.recipes.corpus_labeling.label_corpus(corpus, \*, facets, retriever=None, formulator=<function identity_formulator>, judge=None, reformulate=None, levels=('core', 'strong', 'uses-tools', 'tangential', 'none'), coverage_level='strong', min_covered=1, budget=None, k=50, \*\*evaluator_kwargs)
 
@@ -2622,7 +2628,11 @@ Label `corpus` for each of `facets` with a graded judge; see the module.
 
 A candidate that the judge fails on has no label; a warning says how many there are
 of each facet, and so does `FacetCoverage.ungraded`. When every judge call of a
-round fails and the round keeps nothing, the first error is raised.
+round fails and the round keeps nothing, or a document of it cannot be read, the
+error is raised if there is no label yet. Else the labels are kept: the candidates of
+that round that have none count as ungraded, a warning names the error, the facet
+gets no new query, and the next facet is tried. An error of the retriever, the
+formulator or `reformulate` is raised at any time.
 
 
 # ai-agents.html.md
@@ -2653,20 +2663,20 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-28 16:21 UTC** from commit 66a316c on branch main, for **raglab 0.2.24** (from pyproject.toml).
+This documentation was built on **2026-12-28 16:37 UTC** from commit c3b5b0c on branch main, for **raglab 0.2.26** (from pyproject.toml).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.2.24) is behind the latest release on PyPI (0.2.25): `pip install raglab` gives newer code than these docs describe.
+- The documented version (0.2.26) is ahead of the latest release on PyPI (0.2.25): these docs describe unreleased code.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 66a316cb54da5b4752eedabd8ca03b6a4fdafa31 |
+| Commit              | c3b5b0c6278e8bae5c3265b8e680847f6874ee1b |
 | Branch              | main                                     |
-| Tags at this commit | none                                     |
+| Tags at this commit | 0.2.26                                   |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/addaix/raglab         |
 
@@ -2675,9 +2685,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/raglab                                                                 |
-| Run          | 52335312502                                                                   |
+| Run          | 52338276486                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 66a316cb54da5b4752eedabd8ca03b6a4fdafa31 (in the history of the built commit) |
+| Event commit | 1e36306679f7618d7644bac656f59e65f03c9785 (in the history of the built commit) |
 
 ## Tools
 
@@ -2702,13 +2712,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.2.25, newer than the documented version (0.2.24).
+Latest release: 0.2.25, older than the documented version (0.2.26).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/raglab && cd raglab
-git checkout 66a316cb54da5b4752eedabd8ca03b6a4fdafa31
+git checkout c3b5b0c6278e8bae5c3265b8e680847f6874ee1b
 pip install "epythet==0.2.36"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

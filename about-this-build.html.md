@@ -1,19 +1,19 @@
 # About this build
 
-This documentation was built on **2026-12-28 16:21 UTC** from commit 66a316c on branch main, for **raglab 0.2.24** (from pyproject.toml).
+This documentation was built on **2026-12-28 16:37 UTC** from commit c3b5b0c on branch main, for **raglab 0.2.26** (from pyproject.toml).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.2.24) is behind the latest release on PyPI (0.2.25): `pip install raglab` gives newer code than these docs describe.
+- The documented version (0.2.26) is ahead of the latest release on PyPI (0.2.25): these docs describe unreleased code.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 66a316cb54da5b4752eedabd8ca03b6a4fdafa31 |
+| Commit              | c3b5b0c6278e8bae5c3265b8e680847f6874ee1b |
 | Branch              | main                                     |
-| Tags at this commit | none                                     |
+| Tags at this commit | 0.2.26                                   |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/addaix/raglab         |
 
@@ -22,9 +22,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/raglab                                                                 |
-| Run          | 52335312502                                                                   |
+| Run          | 52338276486                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 66a316cb54da5b4752eedabd8ca03b6a4fdafa31 (in the history of the built commit) |
+| Event commit | 1e36306679f7618d7644bac656f59e65f03c9785 (in the history of the built commit) |
 
 ## Tools
 
@@ -49,13 +49,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.2.25, newer than the documented version (0.2.24).
+Latest release: 0.2.25, older than the documented version (0.2.26).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/raglab && cd raglab
-git checkout 66a316cb54da5b4752eedabd8ca03b6a4fdafa31
+git checkout c3b5b0c6278e8bae5c3265b8e680847f6874ee1b
 pip install "epythet==0.2.36"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

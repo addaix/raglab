@@ -33,7 +33,8 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 How well one facet was covered: candidates judged, those at the coverage level, rounds run.
 
 `ungraded` counts the candidates offered to the judge that have no label: its call
-raised, or its reply did not parse. A facet that has some may look thinner than it is.
+raised, its reply did not parse, or a document of that round could not be read. A
+facet that has some may look thinner than it is.
 
 ### raglab.recipes.label_corpus(corpus, \*, facets, retriever=None, formulator=<function identity_formulator>, judge=None, reformulate=None, levels=('core', 'strong', 'uses-tools', 'tangential', 'none'), coverage_level='strong', min_covered=1, budget=None, k=50, \*\*evaluator_kwargs)
 
@@ -64,7 +65,11 @@ Label `corpus` for each of `facets` with a graded judge; see the module.
 
 A candidate that the judge fails on has no label; a warning says how many there are
 of each facet, and so does `FacetCoverage.ungraded`. When every judge call of a
-round fails and the round keeps nothing, the first error is raised.
+round fails and the round keeps nothing, or a document of it cannot be read, the
+error is raised if there is no label yet. Else the labels are kept: the candidates of
+that round that have none count as ungraded, a warning names the error, the facet
+gets no new query, and the next facet is tried. An error of the retriever, the
+formulator or `reformulate` is raised at any time.
 
 ### Modules
 

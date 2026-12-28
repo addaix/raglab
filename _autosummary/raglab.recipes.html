@@ -44,7 +44,7 @@
   <link rel=preload as=script href="../_static/scripts/bootstrap.js?digest=366ec14ee10bffa6bf17">
 <link rel=preload as=script href="../_static/scripts/pydata-sphinx-theme.js?digest=366ec14ee10bffa6bf17">
 
-    <script src="../_static/documentation_options.js?v=dc91f075"></script>
+    <script src="../_static/documentation_options.js?v=4f11fe06"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.2.24" />
+  <meta name="docsearch:version" content="0.2.26" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -447,7 +447,8 @@
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>How well one facet was covered: candidates judged, those at the coverage level, rounds run.</p>
 <p><code class="docutils literal notranslate"><span class="pre">ungraded</span></code> counts the candidates offered to the judge that have no label: its call
-raised, or its reply did not parse. A facet that has some may look thinner than it is.</p>
+raised, its reply did not parse, or a document of that round could not be read. A
+facet that has some may look thinner than it is.</p>
 <dl class="field-list simple">
 </dl>
 </dd></dl>
@@ -486,7 +487,11 @@ a warning says how many candidates it kept from the judge.</p></li>
 </dl>
 <p>A candidate that the judge fails on has no label; a warning says how many there are
 of each facet, and so does <code class="xref py py-attr docutils literal notranslate"><span class="pre">FacetCoverage.ungraded</span></code>. When every judge call of a
-round fails and the round keeps nothing, the first error is raised.</p>
+round fails and the round keeps nothing, or a document of it cannot be read, the
+error is raised if there is no label yet. Else the labels are kept: the candidates of
+that round that have none count as ungraded, a warning names the error, the facet
+gets no new query, and the next facet is tried. An error of the retriever, the
+formulator or <code class="docutils literal notranslate"><span class="pre">reformulate</span></code> is raised at any time.</p>
 </dd></dl>
 
 <p class="rubric">Modules</p>
