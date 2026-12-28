@@ -33,7 +33,7 @@ import json
 import math
 import time
 from collections.abc import Callable, Iterator, Mapping, MutableMapping, Sequence
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from typing import Any, Protocol, runtime_checkable
 
 from .agent import Result, RoundRecord
@@ -221,10 +221,17 @@ class PurposeStore(MutableMapping):
         ``round < 0``) are not journaled: re-writing them would reset their recency and
         copy a related purpose's units into this one. So a store used as the ``run_log``
         of an agent with another ``memory`` does not get them.
+
+        A text that the sweep found changed (``record.replaced``) is changed in every
+        purpose that holds it, also when the evaluator refused today's: the units keep
+        their dates, and the next run judges today's text, not the old one.
         """
-        recalled = {(h.source, h.artifact_id) for h in record.recalled}
+        self._bring_up_to_date(record.replaced)
+        recalled = {(h.source, h.artifact_id, h.surface_index) for h in record.recalled}
         added = [
-            h for h in record.committed if (h.source, h.artifact_id) not in recalled
+            h
+            for h in record.committed
+            if (h.source, h.artifact_id, h.surface_index) not in recalled
         ]
         if record.round >= 0 and added:
             now = self.clock()
@@ -266,6 +273,26 @@ class PurposeStore(MutableMapping):
         return len(self.backend)
 
     # --- internals --------------------------------------------------------- #
+
+    def _bring_up_to_date(self, replaced: Sequence[tuple[Result, Result]]) -> None:
+        """Put today's hit in each unit that holds the remembered one, whatever its purpose."""
+        if not replaced:
+            return
+        todays = {
+            (old.source, old.artifact_id, old.text): json_clean(new.to_dict())
+            for old, new in replaced
+        }
+        for pid in list(self.backend):
+            units = self._units(pid)
+            updated = [
+                replace(
+                    unit, hit=todays.get((*unit.identity, unit.hit["text"]), unit.hit)
+                )
+                for unit in units
+            ]
+            if updated != units:
+                record = {**self.backend[pid], "units": [u.to_dict() for u in updated]}
+                self.backend[pid] = record
 
     def _units(self, pid: str) -> list[ExtractionUnit]:
         rec = self.backend.get(pid)

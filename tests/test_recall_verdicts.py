@@ -488,3 +488,126 @@ def test_without_a_text_on_either_side_a_find_renews_the_date():
     store.write("q", [ExtractionUnit("q", bare.to_dict(), 1.0)])
     make_search_agent({"s": _retriever(bare)}, evaluator=_keep_all(2), memory=store)("q")
     assert _dates(store, "q") == {"a": 100.0}
+
+
+# ----- another part of an artifact, and a new text that is refused ------------ #
+
+
+def _part(index, text, score=0.9):
+    return replace(_text(text, score=score), surface_index=index)
+
+
+def _pools(keep):
+    """An evaluator that keeps the texts of ``keep``, and the pools that it was given."""
+    pools = []
+
+    def evaluator(task, pool):
+        pools.append([h.text for h in pool])
+        relevant = [h for h in pool if h.text in keep]
+        return Judgement(relevant=relevant, sufficient=len(pools) > 1)
+
+    return evaluator, pools
+
+
+@pytest.mark.parametrize(
+    "keep, texts, stored",
+    [
+        (["part 3"], ["part 3"], ("part 3", 1.0)),  # today's part is refused
+        (["part 3", "part 5"], ["part 5"], ("part 5", 100.0)),  # the best one, once
+    ],
+)
+def test_another_part_is_offered_beside_the_remembered_one(keep, texts, stored):
+    store = _remembering("q", _part(3, "part 3", score=0.4))
+    evaluator, pools = _pools(keep)
+    sources = {"s": _retriever(_part(5, "part 5", score=0.6))}
+    result = make_search_agent(sources, evaluator=evaluator, memory=store)("q")
+    assert pools == [["part 3"], ["part 3", "part 5"]]
+    assert [h.text for h in result] == texts
+    assert (_texts(store, "q")["a"], _dates(store, "q")["a"]) == stored
+
+
+@pytest.mark.parametrize("index", [3, None])
+def test_the_same_part_with_another_text_is_a_changed_text(index):
+    store = _remembering("q", _part(3, "old"))
+    evaluator, pools = _pools(["old", "new"])
+    sources = {"s": _retriever(_part(index, "new"))}
+    make_search_agent(sources, evaluator=evaluator, memory=store)("q")
+    assert pools == [["old"], ["new"]]
+
+
+def test_the_part_that_moved_still_stands():
+    store = _remembering("q", _part(3, "the part"))
+    evaluator, pools = _pools(["the part"])
+    sources = {"s": _retriever(_part(4, "the part"), _part(3, "put before it"))}
+    make_search_agent(sources, evaluator=evaluator, memory=store)("q")
+    assert pools == [["the part"], ["the part"]]
+    assert _dates(store, "q") == {"a": 100.0}
+
+
+def test_another_part_counts_in_the_budget():
+    from raglab import Budget
+
+    store = _remembering("q", _part(3, "part 3"))
+    evaluator, pools = _pools(["part 3"])
+    make_search_agent(
+        {"s": _retriever(_part(5, "part 5"))},
+        evaluator=evaluator,
+        memory=store,
+        budget=Budget(max_results_per_task=1),
+    )("q")
+    assert pools == [["part 3"], ["part 3"]]
+
+
+def test_once_this_run_found_a_part_no_other_one_is_offered():
+    pools, parts = [], iter([5, 7])
+
+    def evaluator(task, pool):
+        pools.append([h.text for h in pool])
+        again = SubTask(task.goal + " more", task.sources)
+        return Judgement(relevant=list(pool), sufficient=False, refinement=again)
+
+    def retrieve(query, **kw):
+        index = next(parts)
+        return [_part(index, f"part {index}")]
+
+    from raglab import Budget
+
+    make_search_agent(
+        {"s": retrieve},
+        evaluator=evaluator,
+        memory=_remembering("q", _part(3, "part 3")),
+        budget=Budget(max_rounds=2),
+    )("q")
+    assert pools == [["part 3"], ["part 3", "part 5"], ["part 3", "part 5"]]
+
+
+def test_the_next_run_judges_today_s_text_also_when_this_one_refused_it():
+    store, log = _remembering("q", _text("OLD answer"), _hit("b")), []
+
+    def evaluator(task, pool):
+        kept = [h for h in pool if h.text != "NEW"]
+        answered = any("answer" in h.text for h in kept)
+        return Judgement(relevant=kept, sufficient=answered and len(log) > 0)
+
+    sources = {"s": _retriever(_text("NEW"))}
+    agent = make_search_agent(
+        sources, evaluator=evaluator, memory=store, run_log=log.append
+    )
+    assert [h.text for h in agent("q")] == ["text b"]
+    assert _texts(store, "q") == {"a": "NEW", "b": "text b"}
+    assert _dates(store, "q") == {"a": 1.0, "b": 1.0}  # a refused text renews no date
+    ((old, new),) = log[1].replaced
+    assert (old.text, new.text) == ("OLD answer", "NEW")
+    assert json.loads(json.dumps(log[1].to_dict()))["replaced"][0][1]["text"] == "NEW"
+    assert [h.text for h in agent("q")] == ["text b"]  # not the old answer
+
+
+def test_a_changed_text_is_changed_in_every_purpose_that_holds_it():
+    store = _remembering("cats", _text("OLD"))
+    store.write("dogs", [ExtractionUnit("dogs", _text("OLD").to_dict(), 2.0)])
+    store.write("birds", [ExtractionUnit("birds", _text("another").to_dict(), 3.0)])
+    evaluator, _ = _pools(["OLD"])
+    sources = {"s": _retriever(_text("NEW"))}
+    make_search_agent(sources, evaluator=evaluator, memory=store)("cats")
+    assert [_texts(store, p)["a"] for p in store] == ["NEW", "NEW", "another"]
+    assert [_dates(store, p)["a"] for p in store] == [1.0, 2.0, 3.0]
