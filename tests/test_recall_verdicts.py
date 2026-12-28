@@ -490,6 +490,287 @@ def test_without_a_text_on_either_side_a_find_renews_the_date():
     assert _dates(store, "q") == {"a": 100.0}
 
 
+# ----- a new text that is refused, and another part of the artifact ----------- #
+
+
+def _part(index, text, score=0.9):
+    return replace(_text(text, score=score), surface_index=index)
+
+
+def _refusing(*texts):
+    """Refuses ``texts``, and is satisfied from the second round of the first run on."""
+    rounds = []
+
+    def evaluator(task, pool):
+        rounds.append([h.text for h in pool])
+        relevant = [h for h in pool if h.text not in texts]
+        return Judgement(relevant=relevant, sufficient=len(rounds) > 1)
+
+    evaluator.rounds = rounds
+    return evaluator
+
+
+def _swept(store, *found, evaluator, **kwargs):
+    agent = make_search_agent(
+        {"s": _retriever(*found)}, evaluator=evaluator, memory=store, **kwargs
+    )
+    return [h.text for h in agent("q")]
+
+
+def test_the_next_run_judges_today_s_text_also_when_this_one_refused_it():
+    store, log = _remembering("q", _text("OLD answer"), _hit("b")), []
+    evaluator = _refusing("NEW")
+    found = _swept(store, _text("NEW"), evaluator=evaluator, run_log=log.append)
+    assert found == ["text b"]
+    assert _texts(store, "q") == {"a": "NEW", "b": "text b"}
+    assert _dates(store, "q") == {"a": 1.0, "b": 1.0}  # a refused text renews no date
+    ((old, new),) = log[1].replaced
+    assert (old.text, new.text) == ("OLD answer", "NEW")
+    assert json.loads(json.dumps(log[1].to_dict()))["replaced"][0][1]["text"] == "NEW"
+    assert _swept(store, evaluator=evaluator) == ["text b"]  # not the old answer
+
+
+def test_a_changed_part_is_changed_in_every_purpose_that_holds_it():
+    store = _remembering("q", _part(3, "OLD"))
+    old, other = _part(3, "OLD").to_dict(), _part(3, "another").to_dict()
+    store.write("dogs", [ExtractionUnit("dogs", old, 2.0, importance=3.0, confidence=0.9)])
+    store.write("birds", [ExtractionUnit("birds", other, 3.0, confidence=0.9)])
+    store["odd"] = [ExtractionUnit("odd", {"artifact_id": "a", "source": "s"}, 4.0)]
+    odd = store.backend[list(store.backend)[-1]]
+    _swept(store, _part(3, "NEW"), evaluator=_refusing("NEW"))
+    assert [_texts(store, p)["a"] for p in ("q", "dogs", "birds")] == ["NEW", "NEW", "another"]
+    assert [_dates(store, p)["a"] for p in ("q", "dogs", "birds")] == [1.0, 2.0, 3.0]
+    (dogs,), (birds,) = store["dogs"], store["birds"]
+    assert (dogs.importance, dogs.confidence, birds.confidence) == (3.0, None, 0.9)
+    assert store.backend[list(store.backend)[-1]] == odd
+
+
+@pytest.mark.parametrize("why", ["refused", "cut"])
+def test_an_old_text_that_the_recall_round_did_not_keep_is_changed_too(why):
+    from raglab import Budget
+
+    store = _remembering("q", _hit("b", 0.95), _text("OLD", score=0.5))
+    size = 1 if why == "cut" else 9
+    _swept(
+        store,
+        _text("NEW"),
+        evaluator=_refusing("NEW", *(["OLD"] if why == "refused" else [])),
+        budget=Budget(max_results_per_task=size),
+    )
+    assert _texts(store, "q")["a"] == "NEW"
+
+
+def test_another_part_that_is_refused_changes_nothing_in_the_store():
+    store, log = _remembering("q", _part(3, "part 3")), []
+    found = _swept(
+        store, _part(5, "part 5"), evaluator=_refusing("part 5"), run_log=log.append
+    )
+    assert found == [] and log[-1].replaced == ()
+    assert _texts(store, "q") == {"a": "part 3"} and _dates(store, "q") == {"a": 1.0}
+
+
+def test_a_changed_part_is_replaced_by_itself_and_not_by_a_better_one():
+    store = _remembering("q", _part(3, "part 3"))
+    found = [_part(3, "part 3, changed", score=0.5), _part(7, "part 7", score=0.9)]
+    _swept(store, *found, evaluator=_refusing("part 7"))
+    assert _texts(store, "q") == {"a": "part 3, changed"}
+
+
+def test_a_part_that_moved_has_not_changed():
+    store, log = _remembering("q", _part(3, "the part")), []
+    found = [_part(4, "the part", score=0.4), _part(3, "put before it")]
+    kept = _swept(store, *found, evaluator=_refusing(), run_log=log.append)
+    assert kept == ["the part"]
+    assert _texts(store, "q") == {"a": "the part"} and _dates(store, "q") == {"a": 100.0}
+    assert log[-1].replaced == ()
+
+
+@pytest.mark.parametrize("before, after", [(None, 3), (3, None), (None, None)])
+def test_a_part_that_is_not_known_counts_as_the_same(before, after):
+    store = _remembering("q", _part(before, "OLD"))
+    _swept(store, _part(after, "NEW", score=None), evaluator=_refusing("NEW"))
+    (unit,) = store["q"]
+    assert (unit.hit["text"], unit.hit["score"]) == ("NEW", 0.9)
+
+
+def test_what_takes_the_place_is_plain_json_and_the_embedding_stays():
+    store = PurposeStore(clock=lambda: 100.0, embedder=lambda text: [1.0, 0.0])
+    store.write("q", [ExtractionUnit("q", _text("OLD").to_dict(), 1.0)])
+    new = replace(_text("NEW"), metadata={"n": np.int64(3)})
+    _swept(store, new, evaluator=_refusing("NEW"))
+    (record,) = store.backend.values()
+    assert json.loads(json.dumps(record)) == record
+    assert record["embedding"] == [1.0, 0.0]
+    assert record["units"][0]["hit"]["metadata"] == {"n": 3}
+
+
+@pytest.mark.parametrize("before, after", [(None, None), (3, None), (None, 3)])
+def test_a_part_that_is_not_known_changes_no_other_purpose(before, after):
+    """A retriever may give the line that matches the query: another text, no change."""
+    store = _remembering("q", _part(before, "cats purr"))
+    old = _part(before, "cats purr").to_dict()
+    store.write("dogs", [ExtractionUnit("dogs", old, 2.0)])
+    _swept(store, _part(after, "a word"), evaluator=_refusing("a word"))
+    assert [_texts(store, p)["a"] for p in ("q", "dogs")] == ["a word", "cats purr"]
+
+
+@pytest.mark.parametrize("order", [(0, 1), (1, 0)])
+@pytest.mark.parametrize("index", [3, None])
+def test_a_text_that_any_round_finds_has_not_changed(order, index):
+    from raglab import Budget
+
+    store, log = _remembering("q", _part(index, "OLD")), []
+    store.write("dogs", [ExtractionUnit("dogs", _part(index, "OLD").to_dict(), 2.0)])
+    copies = [_part(index, "OLD"), _part(index, "put before it")]
+    found = iter([[copies[i]] for i in order])
+
+    def evaluator(task, pool):
+        again = SubTask(task.goal + " more", task.sources)
+        return Judgement(relevant=[], sufficient=False, refinement=again)
+
+    make_search_agent(
+        {"s": lambda query, **kw: next(found)},
+        evaluator=evaluator,
+        memory=store,
+        run_log=log.append,
+        budget=Budget(max_rounds=2),
+    )("q")
+    assert [_texts(store, p)["a"] for p in ("q", "dogs")] == ["OLD", "OLD"]
+    assert [r.replaced for r in log] == [(), (), ()]
+
+
+def test_what_an_early_round_found_changed_is_in_the_last_record():
+    from raglab import Budget
+
+    store, log = _remembering("q", _part(3, "OLD")), []
+    found = iter([[_part(3, "NEW", 0.4), _part(3, "NEW, better", 0.8)], [_hit("b")]])
+
+    def evaluator(task, pool):
+        again = SubTask(task.goal + " more", task.sources)
+        return Judgement(relevant=[], sufficient=False, refinement=again)
+
+    make_search_agent(
+        {"s": lambda query, **kw: next(found)},
+        evaluator=evaluator,
+        memory=store,
+        run_log=log.append,
+        budget=Budget(max_rounds=2),
+    )("q")
+    assert [len(r.replaced) for r in log] == [0, 0, 1]
+    assert _texts(store, "q") == {"a": "NEW, better"}
+
+
+def test_a_changed_part_does_not_change_its_twins():
+    """The same text in another part, or in another source, is another unit."""
+    store = _remembering("q", _part(3, "OLD"))
+    twins = {"part": _part(5, "OLD"), "source": replace(_part(3, "OLD"), source="t")}
+    for purpose, twin in twins.items():
+        store.write(purpose, [ExtractionUnit(purpose, twin.to_dict(), 2.0)])
+    _swept(store, _part(3, "NEW"), evaluator=_refusing("NEW"))
+    assert [_texts(store, p)["a"] for p in ("q", *twins)] == ["NEW", "OLD", "OLD"]
+
+
+def test_a_text_found_in_another_source_is_no_change():
+    store = _remembering("q", _part(3, "OLD"))
+    found = replace(_part(3, "NEW"), source="t")
+    _swept(store, found, evaluator=_refusing("NEW"))
+    assert _texts(store, "q") == {"a": "OLD"}
+
+
+@pytest.mark.parametrize("blank", ["", None])
+def test_a_unit_without_a_text_is_not_filled_with_a_refused_one(blank):
+    store = _remembering("q", _part(3, blank))
+    _swept(store, _part(3, "NEW"), evaluator=_refusing("NEW"))
+    assert _texts(store, "q") == {"a": blank}
+
+
+def test_a_record_that_does_not_read_costs_no_answer(caplog):
+    store = _remembering("q", _part(3, "OLD"), _hit("b"))
+    store.backend["broken"] = {"purpose": "broken", "embedding": None}
+    assert _swept(store, _part(3, "NEW"), evaluator=_refusing("NEW")) == ["text b"]
+    del store.backend["broken"]
+    assert _texts(store, "q")["a"] == "NEW" and "broken" in caplog.text
+
+
+def test_a_refused_hit_that_is_no_json_costs_no_answer():
+    store = _remembering("q", _part(3, "OLD"), _hit("b"))
+    new = replace(_part(3, "NEW"), metadata=None)
+    assert _swept(store, new, evaluator=_refusing("NEW")) == ["text b"]
+    assert _texts(store, "q")["a"] == "OLD"
+
+
+@pytest.mark.parametrize("sufficient, refined", [(False, False), (True, True), (False, True)])
+def test_the_store_is_corrected_however_the_run_ends(sufficient, refined):
+    from raglab import Budget
+
+    store = _remembering("q", _part(3, "OLD"))
+
+    def evaluator(task, pool):
+        again = SubTask("more", task.sources) if refined else None
+        done = sufficient and "OLD" not in [h.text for h in pool]
+        return Judgement(relevant=[], sufficient=done, refinement=again)
+
+    _swept(store, _part(3, "NEW"), evaluator=evaluator, budget=Budget(max_rounds=2))
+    assert _texts(store, "q") == {"a": "NEW"}
+
+
+def test_a_changed_part_beside_one_that_is_not_known_changes_only_itself_elsewhere():
+    known, unknown = _part(3, "OLD"), replace(_part(None, "line"), artifact_id="b")
+    store = _remembering("q", known, unknown)
+    store.write("dogs", [ExtractionUnit("dogs", h.to_dict(), 2.0) for h in (known, unknown)])
+    today = [_part(3, "NEW"), replace(_part(None, "another line"), artifact_id="b")]
+    _swept(store, *today, evaluator=_refusing("NEW", "another line"))
+    assert _texts(store, "q") == {"a": "NEW", "b": "another line"}
+    assert _texts(store, "dogs") == {"a": "NEW", "b": "line"}
+
+
+def test_a_backend_that_cannot_be_listed_costs_no_answer(caplog):
+    class NoList(dict):
+        def __iter__(self):
+            raise PermissionError("no listing")
+
+    store = _remembering("q", _part(3, "OLD"), _hit("b"))
+    store.backend = NoList(store.backend)
+    assert _swept(store, _part(3, "NEW"), evaluator=_refusing("NEW")) == ["text b"]
+    assert _texts(store, "q")["a"] == "NEW" and "no listing" in caplog.text
+
+
+def test_a_run_log_can_write_a_refused_hit_as_json():
+    import json
+
+    lines = []
+    store = _remembering("q", _part(3, "OLD"))
+    new = replace(_part(np.int64(3), "NEW"), metadata=None)
+    _swept(
+        store,
+        new,
+        evaluator=_refusing("NEW"),
+        run_log=lambda record: lines.append(json.dumps(record.to_dict())),
+    )
+    (pair,) = json.loads(lines[-1])["replaced"]
+    same = {"source": "s", "artifact_id": "a", "surface_index": 3}
+    assert pair == [{**same, "text": "OLD"}, {**same, "text": "NEW"}]
+
+
+def test_a_later_sub_task_recalls_the_corrected_text():
+    from raglab import Budget
+
+    store, seen = _remembering("q", _part(3, "OLD")), []
+
+    def evaluator(task, pool):
+        seen.append([h.text for h in pool])
+        return Judgement(relevant=[], sufficient=False)
+
+    make_search_agent(
+        {"s": lambda query, **kw: [_part(3, "NEW")]},
+        planner=lambda query, sources: [SubTask("q", ("s",)), SubTask("q", ("s",))],
+        evaluator=evaluator,
+        memory=store,
+        budget=Budget(max_rounds=1),
+    )("q")
+    assert seen == [["OLD"], ["NEW"], ["NEW"], ["NEW"]]
+
+
 # ----- a label follows the body, and a failed judge is not the end ------------- #
 
 
@@ -692,3 +973,15 @@ def test_a_label_is_for_one_goal_and_one_source():
 def test_a_body_that_is_not_valid_unicode_is_judged():
     judged = []
     assert _levels(_grader(_Bodies(a="answer: \ud800"), judged), _with_id("a"))
+
+
+def test_a_sufficient_round_is_the_last_one_also_with_a_refinement():
+    log = []
+
+    def evaluator(task, pool):
+        return Judgement(relevant=pool, sufficient=True, refinement=SubTask("more", ("s",)))
+
+    make_search_agent(
+        {"s": lambda query, **kw: [_hit("b")]}, evaluator=evaluator, run_log=log.append
+    )("q")
+    assert [r.round for r in log] == [0]
