@@ -226,9 +226,10 @@ class RoundRecord:
     round of an agent with a ``memory``: its pool was recalled, not swept.
     ``recalled`` is the part of ``committed`` that only that memory brought: no round
     of this run's sweep found it, or only without the text that the memory has.
-    ``replaced`` pairs each hit of that memory whose text this round's sweep found
-    changed with today's hit of the same part, whatever the evaluator made of either:
-    a store can bring what it holds up to date.
+    ``replaced``, in the record of a sub-task's last round, pairs each hit of that
+    memory whose text the sweep of all rounds found changed with today's hit of the same
+    part, whatever the evaluator made of either: a store can bring what it holds up to
+    date.
     """
 
     purpose: str
@@ -511,7 +512,6 @@ class SingleContextAgent:
         limit = self.budget.max_results_per_task
         if recalled is None:
             recalled = self._recall(task.goal)
-        unchanged = list(recalled)  # as far as this run's sweep has seen
         if recalled:
             # the recall round: what past runs kept for this (or a related) purpose
             judged = self.evaluator(task, self.pool_cap(list(recalled), limit))
@@ -520,7 +520,9 @@ class SingleContextAgent:
             self._record(_round_record(task, task, -1, judged, from_memory))
             if judged.sufficient:
                 return kept
-        for round_ in range(max(1, self.budget.max_rounds)):
+        swept: list[Result] = []  # what every round found
+        rounds = max(1, self.budget.max_rounds)
+        for round_ in range(rounds):
             found: list[Result] = []
             searched = self._sources_to_search(current)
             for source in searched:
@@ -536,8 +538,7 @@ class SingleContextAgent:
                     found.extend(
                         tag_source(retriever(llq.query, **dict(llq.params)), source)
                     )
-            replaced = _changed_texts(unchanged, found)
-            unchanged = [h for h in unchanged if all(h is not r[0] for r in replaced)]
+            swept += found
             kept = _with_todays_text(kept, found, from_memory)
             # what memory brought and this sweep finds too is a find of this run; a copy
             # without a text does not show that a remembered text still stands
@@ -554,15 +555,19 @@ class SingleContextAgent:
             kept = list(judged.relevant)
             # a hit dropped here and found again by a later round is a new find
             from_memory &= {(h.source, h.artifact_id) for h in kept}
+            refinement = None if judged.sufficient else judged.refinement
+            last = refinement is None or round_ == rounds - 1
+            # only now: a later round may find a text that an earlier one did not
+            replaced = _changed_texts(recalled, swept) if last else ()
             searched_task = replace(current, sources=searched)
             self._record(
                 _round_record(
                     task, searched_task, round_, judged, from_memory, replaced
                 )
             )
-            if judged.sufficient or judged.refinement is None:
+            if refinement is None:
                 break
-            current = judged.refinement  # the back-edge: re-query
+            current = refinement  # the back-edge: re-query
         return kept
 
     def _sources_to_search(self, task: SubTask) -> tuple[str, ...]:
@@ -649,7 +654,8 @@ def _changed_texts(
     """Each recalled hit whose text changed, with today's best copy of the same part.
 
     Another part of the artifact, by its ``surface_index``, says nothing about the
-    recalled one. A hit without an index may be any part, so it counts as the same.
+    recalled one. A hit without an index may be any part, so it counts as the same. A
+    text that is found again anywhere in the artifact (a part that moved) did not change.
 
     >>> from ir import SearchHit
     >>> def hit(text, index=None):
@@ -665,6 +671,8 @@ def _changed_texts(
     """
     changed = []
     for old in recalled:
+        if not old.text:
+            continue
         key = (old.source, old.artifact_id)
         copies = [h for h in found if h.text and (h.source, h.artifact_id) == key]
         same_part = [

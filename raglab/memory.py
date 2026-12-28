@@ -6,7 +6,7 @@ Without memory, everything a run learned dies when it returns. A :class:`Purpose
 keeps the precipitate: the hits each run found and committed to, as :class:`ExtractionUnit` s
 keyed by purpose, carrying their provenance (``(source, artifact_id)`` plus the whole
 ``SearchHit.to_dict()``, raw magnitudes only). When a later run finds that the text of
-one changed, the store has today's text in its place.
+one changed, today's text takes its place (:meth:`PurposeStore.__call__` says where).
 
 It is a :class:`~raglab.agent.RunLog` sink (writes come from the run-log's
 :class:`~raglab.agent.RoundRecord` s, the one shared record shape) and a
@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import math
 import time
 from collections.abc import Callable, Iterator, Mapping, MutableMapping, Sequence
@@ -43,6 +44,8 @@ Embedder = Callable[[str], Sequence[float]]
 
 DFLT_HALF_LIFE_SECONDS = 30 * 24 * 3600.0
 DFLT_MIN_RELEVANCE = 0.8
+
+_log = logging.getLogger(__name__)
 
 
 def _json_default(obj: Any) -> Any:
@@ -170,6 +173,10 @@ def make_relevance_recency_reader(
 relevance_recency_reader = make_relevance_recency_reader()
 
 
+def _part_and_text(hit: Result) -> tuple[str | None, str, int | None, str]:
+    return hit.source, hit.artifact_id, hit.surface_index, hit.text
+
+
 def _cosine(u: Sequence[float], v: Sequence[float]) -> float:
     norm = math.sqrt(sum(x * x for x in u)) * math.sqrt(sum(x * x for x in v))
     return sum(x * y for x, y in zip(u, v, strict=True)) / norm if norm else 0.0
@@ -224,14 +231,17 @@ class PurposeStore(MutableMapping):
         of an agent with another ``memory`` does not get them.
 
         A remembered text that the sweep found changed (``record.replaced``) is changed
-        in every purpose that holds it, also when the evaluator refused today's: the next
-        run then judges today's text, not the old one. The unit keeps its date and
-        importance, and loses its confidence, which was in the old text. This corrects
-        what is there, so it does not go through the ``write_strategy``. It reads the
-        whole ``backend``, once per round that found a change.
+        here too, also when the evaluator refused today's: the next run then judges
+        today's text, not the old one. It is changed in every purpose that holds it when
+        both hits say which part they are (``surface_index``), else in the record's own:
+        another purpose may have another line of the same text, as from a retriever that
+        gives the line that matches the query. The unit keeps its date and importance, and
+        loses its confidence, which was in the old text. This corrects what is there, so
+        it does not go through the ``write_strategy``; it reads and rewrites whole
+        records, so another process that writes one at that moment may lose its write.
         """
         if record.replaced:
-            self._bring_up_to_date(record.replaced)
+            self._bring_up_to_date(record.purpose, record.replaced)
         recalled = {(h.source, h.artifact_id) for h in record.recalled}
         added = [
             h for h in record.committed if (h.source, h.artifact_id) not in recalled
@@ -277,23 +287,39 @@ class PurposeStore(MutableMapping):
 
     # --- internals --------------------------------------------------------- #
 
-    def _bring_up_to_date(self, replaced: Sequence[tuple[Result, Result]]) -> None:
-        """Put today's hit in each unit that holds the remembered one, whatever its purpose."""
-        todays = {
-            (old.source, old.artifact_id, old.text): json_clean(new.to_dict())
+    def _bring_up_to_date(
+        self, purpose: str, replaced: Sequence[tuple[Result, Result]]
+    ) -> None:
+        """Put today's hit in the units that hold the remembered one."""
+        own = purpose_id(purpose)
+        everywhere = {
+            _part_and_text(old): new
             for old, new in replaced
+            if None not in (old.surface_index, new.surface_index)
         }
+        here = {_part_and_text(old): new for old, new in replaced}
 
-        def updated(unit: ExtractionUnit) -> ExtractionUnit:
-            hit = todays.get((*unit.identity, unit.hit.get("text")))
-            return unit if hit is None else replace(unit, hit=hit, confidence=None)
+        def updated(unit: ExtractionUnit, todays: Mapping) -> ExtractionUnit:
+            hit = unit.hit
+            new = todays.get(
+                (*unit.identity, hit.get("surface_index"), hit.get("text"))
+            )
+            if new is None:
+                return unit
+            return replace(unit, hit=json_clean(new.to_dict()), confidence=None)
 
-        for pid in list(self.backend):
-            before = self._units(pid)
-            units = [updated(unit) for unit in before]
-            if units != before:
-                record = {**self.backend[pid], "units": [u.to_dict() for u in units]}
-                self.backend[pid] = record
+        for pid in list(self.backend) if everywhere else [own]:
+            try:
+                before = self._units(pid)
+                units = [updated(u, here if pid == own else everywhere) for u in before]
+                if units != before:
+                    record = {
+                        **self.backend[pid],
+                        "units": [u.to_dict() for u in units],
+                    }
+                    self.backend[pid] = record
+            except Exception as error:  # a correction must not cost the run its answer
+                _log.warning("purpose %s not brought up to date: %r", pid, error)
 
     def _units(self, pid: str) -> list[ExtractionUnit]:
         rec = self.backend.get(pid)
