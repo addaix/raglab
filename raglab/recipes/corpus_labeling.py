@@ -138,7 +138,10 @@ def label_corpus(
 
     A candidate that the judge fails on has no label; a warning says how many there are
     of each facet, and so does :attr:`FacetCoverage.ungraded`. When every judge call of a
-    round fails and the round keeps nothing, the first error is raised.
+    round fails and the round keeps nothing, or a document of it cannot be read, the
+    error is raised if there is no label yet. Else the labels are kept: the candidates of
+    that round count as ungraded, the warning names the error, the facet gets no new
+    query, and the next facet is tried.
     """
     goals = _facet_goals(facets)
     levels = tuple(levels)
@@ -172,6 +175,7 @@ def label_corpus(
     found: list[str] = []  # in the round that is about to be judged, before the budget
     not_judged: dict[str, set[str]] = {name: set() for name in goals}
     offered: dict[str, set[str]] = {name: set() for name in goals}
+    failures: list[Exception] = []  # of whole rounds
 
     def pool_cap(results: Sequence[Result], limit: int) -> list[Result]:
         found[:] = [h.artifact_id for h in results]
@@ -200,7 +204,13 @@ def label_corpus(
         not_judged[name].update(found)
         offered[name].update(h.artifact_id for h in results)
         not_judged[name] -= offered[name]
-        judged = graded_evaluator(_as_facet_goal(task, goals[name]), results)
+        try:
+            judged = graded_evaluator(_as_facet_goal(task, goals[name]), results)
+        except Exception as error:
+            if not any(seen.values()):
+                raise
+            failures.append(error)  # the labels so far are paid for: keep them
+            return Judgement(relevant=[], sufficient=False)
         for aid, label in judged.graded.items():
             label = replace(label, facet=name)
             best = seen[name].get(aid)
@@ -231,9 +241,12 @@ def label_corpus(
         return ", ".join(f"{name}: {len(ids)}" for name, ids in ids_of.items() if ids)
 
     if any(ungraded.values()):
+        first_failure = (
+            f"; a whole round failed with {failures[0]!r}" if failures else ""
+        )
         warnings.warn(
             f"Candidates without a label ({counts(ungraded)}): the judge failed on them, "
-            "see the log. Label the corpus again to try them once more.",
+            f"see the log{first_failure}. Label the corpus again to try them once more.",
             stacklevel=2,
         )
     if any(not_judged.values()):
