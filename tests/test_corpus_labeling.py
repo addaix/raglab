@@ -185,3 +185,110 @@ def test_a_label_of_one_facet_does_not_count_for_another():
             judge=judge,
         )
     assert [result.coverage[f].ungraded for f in ("one", "two")] == [0, 1]
+
+
+def _down_from(call, calls):
+    """The scripted judge, which is down from its ``call``-th call on."""
+
+    def judge(**kw):
+        calls.append(kw["artifact_id"])
+        if len(calls) >= call:
+            raise OSError(f"limit reached at {len(calls)}")
+        return _judge(**kw)
+
+    return judge
+
+
+def test_a_judge_that_is_down_for_a_later_facet_leaves_the_labels():
+    calls = []
+    with pytest.warns(UserWarning, match=r"reached at 3.*reached at 4.*drawing: 1, layouts: 1\.") as caught:
+        result = label_corpus(
+            None,
+            facets={
+                "structures": "graph data structures",
+                "drawing": "graph drawing",
+                "layouts": "network layout algorithms",
+            },
+            retriever=_retriever,
+            judge=_down_from(3, calls),
+            reformulate=lambda goal, labels: f"more on {goal}",
+        )
+    assert set(result.labels) == {"graphy", "au"} and len(calls) == 4
+    assert len(caught) == 1
+    assert result.coverage["structures"].sufficient
+    for facet in ("drawing", "layouts"):
+        c = result.coverage[facet]
+        assert (c.judged, c.rounds, c.ungraded, c.sufficient) == (0, 1, 1, False)
+
+
+def test_a_judge_that_is_down_in_a_later_round_leaves_the_labels_and_asks_no_more():
+    calls, asked = [], []
+
+    def reformulate(goal, labels):
+        asked.append(goal)
+        return ["network layout algorithms", "graph data structures"][len(asked) - 1]
+
+    with pytest.warns(UserWarning, match="reached at 2"):
+        result = label_corpus(
+            None,
+            facets={"drawing": "graph drawing"},
+            retriever=_retriever,
+            judge=_down_from(2, calls),
+            reformulate=reformulate,
+            budget=Budget(max_rounds=5),
+        )
+    assert {aid: g.level for aid, g in result.labels.items()} == {"decoder": "none"}
+    assert result.coverage["drawing"].ungraded == 1
+    assert calls == ["decoder", "layout"] and len(asked) == 1
+
+
+def test_a_judge_that_is_down_from_the_start_raises_at_once():
+    calls = []
+    with pytest.raises(OSError, match="reached at 1"):
+        label_corpus(
+            None,
+            facets=["graph data structures", "graph drawing"],
+            retriever=_retriever,
+            judge=_down_from(1, calls),
+        )
+    assert calls == ["graphy", "au"]
+
+
+def test_a_failed_round_warns_also_when_its_candidates_have_a_label():
+    """The second query finds the same artifact, by another snippet."""
+    calls, snippets = [], iter(["A graph library.", "Nodes and edges."])
+    with pytest.warns(UserWarning, match=r"reached at 2.*Without a label: none\."):
+        result = label_corpus(
+            None,
+            facets={"f": "q"},
+            retriever=lambda query, **kw: [
+                SearchHit("decoder", "k", 1.0, next(snippets), {})
+            ],
+            judge=_down_from(2, calls),
+            reformulate=lambda goal, labels: "again",
+        )
+    assert set(result.labels) == {"decoder"} and len(calls) == 2
+
+
+def test_a_document_that_cannot_be_read_leaves_the_labels_of_other_facets(caplog):
+    def loader(metadata):
+        if metadata:
+            raise ValueError("not a text")
+
+    broken = SearchHit("layout", "k", 1.0, "Graph layout.", {"id": "layout"})
+
+    def retriever(query, **kw):
+        return [broken] if "layout" in query else _retriever(query)
+
+    with pytest.warns(UserWarning, match="layouts: ValueError.*layouts: 1"):
+        result = label_corpus(
+            None,
+            facets={
+                "structures": "graph data structures",
+                "layouts": "network layout algorithms",
+            },
+            retriever=retriever,
+            judge=_judge,
+            disclose_kwargs={"loader": loader},
+        )
+    assert set(result.labels) == {"graphy", "au"} and "not a text" in caplog.text
