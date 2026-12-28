@@ -323,7 +323,7 @@ def test_a_remembered_label_does_not_go_on_today_s_text():
 
 @pytest.mark.parametrize("first", ["one part", "the body"])  # it may be all of it
 def test_a_label_given_on_a_body_holds_for_every_snippet(first):
-    judged, loads = [], iter(["the body"])  # the body is read once, too
+    judged, loads = [], iter(["the body"])  # it loads only once
     evaluator = make_graded_rubric_evaluator(
         judge=_content_judge(judged),
         relevant_level="none",
@@ -488,3 +488,207 @@ def test_without_a_text_on_either_side_a_find_renews_the_date():
     store.write("q", [ExtractionUnit("q", bare.to_dict(), 1.0)])
     make_search_agent({"s": _retriever(bare)}, evaluator=_keep_all(2), memory=store)("q")
     assert _dates(store, "q") == {"a": 100.0}
+
+
+# ----- a label follows the body, and a failed judge is not the end ------------- #
+
+
+def test_a_changed_body_is_judged_again_and_an_unchanged_one_is_not():
+    judged, body = [], {"text": "OLD: nothing here"}
+    evaluator = make_graded_rubric_evaluator(
+        judge=_content_judge(judged),
+        relevant_level="none",
+        disclose_kwargs={"loader": lambda metadata: body["text"]},
+    )
+    levels = []
+    for text in ("OLD: nothing here", "NEW answer: here", "NEW answer: here"):
+        body["text"] = text
+        judgement = evaluator(SubTask("q", ("s",)), [_text("the same snippet")])
+        levels.append(judgement.graded["a"].level)
+    assert levels == ["none", "core", "core"]
+    assert judged == ["OLD: nothing here", "NEW answer: here"]
+
+
+def test_a_change_that_the_judge_is_not_shown_costs_no_call():
+    judged, bodies = [], iter(["answer: here, and more", "answer: here, and else"])
+    evaluator = make_graded_rubric_evaluator(
+        judge=_content_judge(judged),
+        max_content_chars=len("answer: here"),
+        disclose_kwargs={"loader": lambda metadata: next(bodies)},
+    )
+    for _ in range(2):
+        assert evaluator(SubTask("q", ("s",)), [_text("a snippet")]).sufficient
+    assert judged == ["answer: here"]
+
+
+@pytest.mark.parametrize("error", [None, OSError("no such store")])
+def test_a_body_that_no_longer_loads_keeps_its_label(error):
+    judged, loads = [], iter(["answer: here"])
+
+    def loader(metadata):
+        body = next(loads, None)
+        if body is None and error is not None:
+            raise error
+        return body
+
+    evaluator = make_graded_rubric_evaluator(
+        judge=_content_judge(judged), disclose_kwargs={"loader": loader}
+    )
+    for _ in range(3):
+        judgement = evaluator(SubTask("q", ("s",)), [_text("a snippet")])
+        assert [h.artifact_id for h in judgement.relevant] == ["a"]
+    assert judged == ["answer: here"]
+
+
+def test_a_changed_body_whose_judge_fails_has_no_label():
+    """The label of the old body says nothing on the new one."""
+    bodies = iter(["answer: here", "NEW"])
+
+    def judge(*, content, **kw):
+        if "NEW" in content:
+            raise OSError("limit reached")
+        return _content_judge([])(content=content)
+
+    evaluator = make_graded_rubric_evaluator(
+        judge=judge, disclose_kwargs={"loader": lambda metadata: next(bodies)}
+    )
+    task = SubTask("q", ("s",))
+    assert evaluator(task, [_text("a snippet")]).sufficient
+    with pytest.raises(OSError):
+        evaluator(task, [_text("a snippet")])
+
+
+def test_a_failed_judge_call_in_the_recall_round_is_followed_by_a_search():
+    def judge(*, artifact_id, content, **kw):
+        if artifact_id == "b":
+            raise OSError("limit reached")
+        return _content_judge([])(content=content)
+
+    log = []
+    retriever = _retriever(_text("answer: found today", "c"))
+    agent = make_search_agent(
+        {"s": retriever},
+        evaluator=make_graded_rubric_evaluator(judge=judge),
+        memory=_remembering("q", _text("answer: a"), _text("answer: b", "b")),
+        run_log=log.append,
+    )
+    assert {h.artifact_id for h in agent("q")} == {"a", "c"}
+    assert [(r.round, r.sufficient) for r in log] == [(-1, False), (0, True)]
+
+
+def test_a_reply_that_does_not_parse_leaves_the_round_sufficient():
+    """It would not parse the next time either: no search for that at every run."""
+
+    def judge(*, artifact_id, content, **kw):
+        return "no" if artifact_id == "b" else _content_judge([])(content=content)
+
+    evaluator = make_graded_rubric_evaluator(judge=judge)
+    hits = [_text("answer: a"), _text("answer: b", "b")]
+    judged = evaluator(SubTask("q", ("s",)), hits)
+    assert judged.sufficient and set(judged.graded) == {"a"}
+
+
+class _Bodies:
+    """A loader whose bodies change; an exception as a body is raised."""
+
+    def __init__(self, **bodies):
+        self.bodies = bodies
+
+    def __call__(self, metadata):
+        body = self.bodies[metadata["id"]]
+        if isinstance(body, Exception):
+            raise body
+        return body
+
+
+def _with_id(aid, text="a snippet", source="s"):
+    return SearchHit(aid, "k", 0.9, text, {"id": aid}, source)
+
+
+def _levels(evaluator, *hits, goal="q"):
+    graded = evaluator(SubTask(goal, ("s",)), list(hits)).graded
+    return {aid: label.level for aid, label in graded.items()}
+
+
+def _grader(bodies, judged):
+    return make_graded_rubric_evaluator(
+        judge=_content_judge(judged),
+        relevant_level="none",
+        disclose_kwargs={"loader": bodies},
+    )
+
+
+def test_a_loader_that_fails_on_one_hit_is_no_matter_for_the_others():
+    judged, bodies = [], _Bodies(a="answer: a", b="nothing")
+    evaluator = _grader(bodies, judged)
+    a, b, c = map(_with_id, "abc")
+    assert _levels(evaluator, a, b) == {"a": "core", "b": "none"}
+    bodies.bodies = {"a": OSError("gone"), "b": "answer: now", "c": "answer: c"}
+    assert _levels(evaluator, a, b, c) == dict.fromkeys("abc", "core")
+    assert judged == ["answer: a", "nothing", "answer: now", "answer: c"]
+
+
+def test_a_loader_that_fails_on_a_hit_without_a_label_raises():
+    evaluator = _grader(_Bodies(a="answer: a", b=OSError("gone")), [])
+    assert _levels(evaluator, _with_id("a")) == {"a": "core"}
+    with pytest.raises(OSError):
+        _levels(evaluator, _with_id("a"), _with_id("b"))
+
+
+def test_a_label_given_on_a_snippet_holds_when_the_loader_fails_later():
+    judged, bodies = [], _Bodies(a=None)
+    evaluator = _grader(bodies, judged)
+    assert _levels(evaluator, _with_id("a", "answer: here")) == {"a": "core"}
+    bodies.bodies["a"] = OSError("gone")
+    assert _levels(evaluator, _with_id("a", "answer: here")) == {"a": "core"}
+    assert judged == ["answer: here"]
+
+
+def test_the_last_body_that_was_read_decides_when_none_loads():
+    judged, bodies = [], _Bodies(a="answer: here")
+    evaluator = _grader(bodies, judged)
+    levels = []
+    for body in ("answer: here", "nothing", "answer: here", None):
+        bodies.bodies["a"] = body
+        levels.append(_levels(evaluator, _with_id("a"))["a"])
+    assert levels == ["core", "none", "core", "core"] and len(judged) == 2
+
+
+@pytest.mark.parametrize("change", ["emptied", "judge failed"])
+def test_a_label_does_not_come_back_after_its_body_changed(change):
+    judged, bodies = [], _Bodies(a="answer: here")
+    grade = _content_judge(judged)
+
+    def judge(*, content, **kw):
+        if content == "NEW":
+            raise OSError("limit reached")
+        return grade(content=content)
+
+    evaluator = make_graded_rubric_evaluator(
+        judge=judge, relevant_level="none", disclose_kwargs={"loader": bodies}
+    )
+    assert _levels(evaluator, _with_id("a")) == {"a": "core"}
+    if change == "emptied":
+        bodies.bodies["a"] = ""
+    else:
+        bodies.bodies["a"] = "NEW"
+        with pytest.raises(OSError):
+            _levels(evaluator, _with_id("a"))
+        bodies.bodies["a"] = None
+    assert _levels(evaluator, _with_id("a")) == {"a": "none"}  # that of the snippet
+    assert judged == ["answer: here", "a snippet"]
+
+
+def test_a_label_is_for_one_goal_and_one_source():
+    judged = []
+    evaluator = _grader(_Bodies(a="answer: here"), judged)
+    task = SubTask("q", ("s", "t"))
+    evaluator(task, [_with_id("a"), _with_id("a", source="t")])
+    _levels(evaluator, _with_id("a"), goal="another goal")
+    _levels(evaluator, _with_id("a"))
+    assert judged == ["answer: here"] * 3
+
+
+def test_a_body_that_is_not_valid_unicode_is_judged():
+    judged = []
+    assert _levels(_grader(_Bodies(a="answer: \ud800"), judged), _with_id("a"))

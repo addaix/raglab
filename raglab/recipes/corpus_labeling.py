@@ -57,13 +57,18 @@ DFLT_K = 50
 
 @dataclass(frozen=True)
 class FacetCoverage:
-    """How well one facet was covered: candidates judged, those at the coverage level, rounds run."""
+    """How well one facet was covered: candidates judged, those at the coverage level, rounds run.
+
+    ``ungraded`` counts the candidates offered to the judge that have no label: its call
+    raised, or its reply did not parse. A facet that has some may look thinner than it is.
+    """
 
     facet: str
     judged: int
     covered: int
     rounds: int
     sufficient: bool
+    ungraded: int = 0
 
 
 @dataclass(frozen=True)
@@ -130,6 +135,10 @@ def label_corpus(
         **evaluator_kwargs: forwarded to
             :func:`~raglab.judging.make_graded_rubric_evaluator` (``rubric``,
             ``calibration_offset``, ``disclose_kwargs``, ``rng``, ...).
+
+    A candidate that the judge fails on has no label; a warning says how many there are
+    of each facet, and so does :attr:`FacetCoverage.ungraded`. When every judge call of a
+    round fails and the round keeps nothing, the first error is raised.
     """
     goals = _facet_goals(facets)
     levels = tuple(levels)
@@ -216,12 +225,20 @@ def label_corpus(
         pool_cap=pool_cap,
     )
     agent(Query(text=" / ".join(goals.values())))
-    if any(not_judged.values()):
-        counts = ", ".join(
-            f"{name}: {len(ids)}" for name, ids in not_judged.items() if ids
-        )
+    ungraded = {name: offered[name] - set(seen[name]) for name in goals}
+
+    def counts(ids_of: Mapping[str, set[str]]) -> str:
+        return ", ".join(f"{name}: {len(ids)}" for name, ids in ids_of.items() if ids)
+
+    if any(ungraded.values()):
         warnings.warn(
-            f"Candidates retrieved but not judged ({counts}): the budget allows "
+            f"Candidates without a label ({counts(ungraded)}): the judge failed on them, "
+            "see the log. Label the corpus again to try them once more.",
+            stacklevel=2,
+        )
+    if any(not_judged.values()):
+        warnings.warn(
+            f"Candidates retrieved but not judged ({counts(not_judged)}): the budget allows "
             f"{budget.max_results_per_task} per round. Raise budget.max_results_per_task "
             "to label them.",
             stacklevel=2,
@@ -241,6 +258,7 @@ def label_corpus(
             covered=covered(name),
             rounds=rounds[name],
             sufficient=covered(name) >= min_covered,
+            ungraded=len(ungraded[name]),
         )
         for name in goals
     }

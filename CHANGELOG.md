@@ -10,6 +10,9 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 
 - When today's text takes the place of a remembered one: it is there once, also for an artifact remembered in several parts; it gets the best remembered score when it has none; and a copy found without a text no longer renews the date of the remembered one
 - A numpy score orders the hits of a source like any other number; it counted as no score
+- The graded evaluator judges a body that changed anew, also in a long-lived evaluator. For that it reads the body of each candidate in every round, not once; it makes no second judge call for content that it has judged
+- A round in which a call of the graded evaluator's judge raised is not sufficient: a run with a memory then searches, where it answered from memory with a line in the log
+- `label_corpus` warns about candidates that the judge failed on, with their number in `FacetCoverage.ungraded`
 
 ## [0.2.23] - 2026-12-26
 
