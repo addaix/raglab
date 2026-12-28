@@ -14,6 +14,10 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 - A round in which a call of the graded evaluator's judge raised is not sufficient: a run with a memory then searches, where it answered from memory with a line in the log
 - `label_corpus` warns about candidates that the judge failed on, with their number in `FacetCoverage.ungraded`
 
+## [0.2.24] - 2026-12-28
+
+- A label follows the body it was given on; a failed judge call is counted, and not the end ([#37](https://github.com/addaix/raglab/pull/37))
+
 ## [0.2.23] - 2026-12-26
 
 - Today's copy of a remembered artifact: once, with a score, and renewing the date only with a text ([#35](https://github.com/addaix/raglab/pull/35))
