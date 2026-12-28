@@ -5,7 +5,8 @@ sees *purpose* (the sub-task goal, the refinement chain, the evaluator's verdict
 Without memory, everything a run learned dies when it returns. A :class:`PurposeStore`
 keeps the precipitate: the hits each run found and committed to, as :class:`ExtractionUnit` s
 keyed by purpose, carrying their provenance (``(source, artifact_id)`` plus the whole
-``SearchHit.to_dict()``, raw magnitudes only).
+``SearchHit.to_dict()``, raw magnitudes only). When a later run finds that the text of
+one changed, the store has today's text in its place.
 
 It is a :class:`~raglab.agent.RunLog` sink (writes come from the run-log's
 :class:`~raglab.agent.RoundRecord` s, the one shared record shape) and a
@@ -222,16 +223,18 @@ class PurposeStore(MutableMapping):
         copy a related purpose's units into this one. So a store used as the ``run_log``
         of an agent with another ``memory`` does not get them.
 
-        A text that the sweep found changed (``record.replaced``) is changed in every
-        purpose that holds it, also when the evaluator refused today's: the units keep
-        their dates, and the next run judges today's text, not the old one.
+        A remembered text that the sweep found changed (``record.replaced``) is changed
+        in every purpose that holds it, also when the evaluator refused today's: the next
+        run then judges today's text, not the old one. The unit keeps its date and
+        importance, and loses its confidence, which was in the old text. This corrects
+        what is there, so it does not go through the ``write_strategy``. It reads the
+        whole ``backend``, once per round that found a change.
         """
-        self._bring_up_to_date(record.replaced)
-        recalled = {(h.source, h.artifact_id, h.surface_index) for h in record.recalled}
+        if record.replaced:
+            self._bring_up_to_date(record.replaced)
+        recalled = {(h.source, h.artifact_id) for h in record.recalled}
         added = [
-            h
-            for h in record.committed
-            if (h.source, h.artifact_id, h.surface_index) not in recalled
+            h for h in record.committed if (h.source, h.artifact_id) not in recalled
         ]
         if record.round >= 0 and added:
             now = self.clock()
@@ -276,22 +279,20 @@ class PurposeStore(MutableMapping):
 
     def _bring_up_to_date(self, replaced: Sequence[tuple[Result, Result]]) -> None:
         """Put today's hit in each unit that holds the remembered one, whatever its purpose."""
-        if not replaced:
-            return
         todays = {
             (old.source, old.artifact_id, old.text): json_clean(new.to_dict())
             for old, new in replaced
         }
+
+        def updated(unit: ExtractionUnit) -> ExtractionUnit:
+            hit = todays.get((*unit.identity, unit.hit.get("text")))
+            return unit if hit is None else replace(unit, hit=hit, confidence=None)
+
         for pid in list(self.backend):
-            units = self._units(pid)
-            updated = [
-                replace(
-                    unit, hit=todays.get((*unit.identity, unit.hit["text"]), unit.hit)
-                )
-                for unit in units
-            ]
-            if updated != units:
-                record = {**self.backend[pid], "units": [u.to_dict() for u in updated]}
+            before = self._units(pid)
+            units = [updated(unit) for unit in before]
+            if units != before:
+                record = {**self.backend[pid], "units": [u.to_dict() for u in units]}
                 self.backend[pid] = record
 
     def _units(self, pid: str) -> list[ExtractionUnit]:

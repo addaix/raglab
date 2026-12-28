@@ -10,8 +10,7 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 
 - When today's text takes the place of a remembered one: it is there once, also for an artifact remembered in several parts; it gets the best remembered score when it has none; and a copy found without a text no longer renews the date of the remembered one
 - A numpy score orders the hits of a source like any other number; it counted as no score
-- A remembered part of an artifact stays when today's sweep finds only another part of it (by `surface_index`); the evaluator reads that one beside it. Until now today's part took its place
-- `PurposeStore` puts today's text in the place of a remembered one that changed, in every purpose that holds it and with the dates as they are, also when the evaluator refuses today's text: the next run judges today's text. `RoundRecord.replaced` has the pairs
+- `PurposeStore` puts today's text in the place of a remembered one that a sweep found changed, in every purpose that holds it and with the dates as they are, also when the evaluator refuses today's text: the next run judges today's text, not the old one. Another part of the artifact, by `surface_index`, does not count as a changed text. `RoundRecord.replaced` has the pairs
 
 ## [0.2.23] - 2026-12-26
 

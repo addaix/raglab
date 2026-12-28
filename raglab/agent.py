@@ -36,7 +36,7 @@ import numbers
 import warnings
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
-from typing import Any, NamedTuple, Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 # ir owns the retrieval substrate: the Result type, the Retriever leaf
 # contract, and the hit operations (dedup, cross-source fusion) live there
@@ -225,10 +225,10 @@ class RoundRecord:
     carries fused scores, so neither does the record. Round ``-1`` is the recall
     round of an agent with a ``memory``: its pool was recalled, not swept.
     ``recalled`` is the part of ``committed`` that only that memory brought: no round
-    of this run's sweep found it, or only another part of its artifact, or a copy
-    without the text that the memory has. ``replaced`` pairs each remembered hit whose
-    text this round's sweep found changed with today's hit, whether or not the
-    evaluator then kept that one: a store can bring what it holds up to date.
+    of this run's sweep found it, or only without the text that the memory has.
+    ``replaced`` pairs each hit of that memory whose text this round's sweep found
+    changed with today's hit of the same part, whatever the evaluator made of either:
+    a store can bring what it holds up to date.
     """
 
     purpose: str
@@ -505,17 +505,18 @@ class SingleContextAgent:
         # the rest of the budget (`pool_cap`), so a re-query can never evict a hit the
         # evaluator already kept, nor spend a slot re-offering it.
         kept: list[Result] = []
-        # which of `kept` only memory brought
-        from_memory: set[_Part] = set()
+        # which of `kept` memory brought: (source, artifact_id), as `seen` below
+        from_memory: set[tuple[str | None, str]] = set()
         current = task
         limit = self.budget.max_results_per_task
         if recalled is None:
             recalled = self._recall(task.goal)
+        unchanged = list(recalled)  # as far as this run's sweep has seen
         if recalled:
             # the recall round: what past runs kept for this (or a related) purpose
             judged = self.evaluator(task, self.pool_cap(list(recalled), limit))
             kept = list(judged.relevant)
-            from_memory = {_part(h) for h in kept}
+            from_memory = {(h.source, h.artifact_id) for h in kept}
             self._record(_round_record(task, task, -1, judged, from_memory))
             if judged.sufficient:
                 return kept
@@ -535,20 +536,28 @@ class SingleContextAgent:
                     found.extend(
                         tag_source(retriever(llq.query, **dict(llq.params)), source)
                     )
-            met = _meet_memory(kept, found, from_memory)
-            kept, from_memory = met.kept, met.from_memory
+            replaced = _changed_texts(unchanged, found)
+            unchanged = [h for h in unchanged if all(h is not r[0] for r in replaced)]
+            kept = _with_todays_text(kept, found, from_memory)
+            # what memory brought and this sweep finds too is a find of this run; a copy
+            # without a text does not show that a remembered text still stands
+            with_text = {(h.source, h.artifact_id) for h in kept if h.text}
+            from_memory -= {
+                (h.source, h.artifact_id)
+                for h in found
+                if h.text or (h.source, h.artifact_id) not in with_text
+            }
             seen = {(h.source, h.artifact_id) for h in kept}
             fresh = [h for h in found if (h.source, h.artifact_id) not in seen]
-            fresh += met.other_parts
             pool = kept + self.pool_cap(fresh, max(0, limit - len(kept)))
             judged = self.evaluator(current, pool)
             kept = list(judged.relevant)
             # a hit dropped here and found again by a later round is a new find
-            from_memory &= {_part(h) for h in kept}
+            from_memory &= {(h.source, h.artifact_id) for h in kept}
             searched_task = replace(current, sources=searched)
             self._record(
                 _round_record(
-                    task, searched_task, round_, judged, from_memory, met.replaced
+                    task, searched_task, round_, judged, from_memory, replaced
                 )
             )
             if judged.sufficient or judged.refinement is None:
@@ -591,100 +600,85 @@ def _warn_left_out(sources: Sequence[str], *, limit: str, stacklevel: int) -> No
         )
 
 
-#: What tells one part (surface) of an artifact from another one.
-_Part = tuple[str | None, str, int | None]
-
-
-def _part(hit: Result) -> _Part:
-    return hit.source, hit.artifact_id, hit.surface_index
-
-
-class _Met(NamedTuple):
-    """What a sweep says about the hits that memory brought, see :func:`_meet_memory`."""
-
-    kept: list[Result]
-    from_memory: set[_Part]
-    other_parts: list[Result]
-    replaced: list[tuple[Result, Result]]
-
-
-def _meet_memory(
+def _with_todays_text(
     kept: Sequence[Result],
     found: Sequence[Result],
-    from_memory: Collection[_Part],
-) -> _Met:
-    """Compare the remembered hits of ``kept`` with the copies that today's sweep found.
+    from_memory: Collection[tuple[str | None, str]],
+) -> list[Result]:
+    """``kept``, with today's copy in the place of a remembered hit whose text changed.
 
-    - A copy has the remembered text: the hit stays, and is a find of this run.
-    - Each copy is another part of the artifact, by its ``surface_index``: the hit stays
-      a remembered one, and the best copy goes to ``other_parts``, for the evaluator to
-      read beside it. None goes there once this run has a find of its own of the artifact.
-    - Otherwise the text changed: the best copy takes the hit's place itself, rather than
-      compete for the rest of the budget, once also for several remembered parts. A hit
-      without a ``surface_index`` may be any part, so it counts here.
-    - A copy without a text replaces nothing, and makes a find only of a hit that has
-      none either. One without a score gets the best remembered one.
+    The sweep's best copy takes the place itself, rather than compete for the rest of
+    the budget. A remembered text that any of the sweep's copies still has stays: an
+    artifact has several surfaces, and each query may find another one. A copy without
+    a text replaces nothing; one without a score gets the best remembered one.
+    Today's copy is there once, also when several remembered hits make place for it.
+
+    >>> from ir import SearchHit
+    >>> old, new = (SearchHit("a", "k", 0.5, text, {}, "s") for text in ("old", "new"))
+    >>> [h.text for h in _with_todays_text([old], [new], {("s", "a")})]
+    ['new']
+    >>> [h.text for h in _with_todays_text([old], [new, old], {("s", "a")})]
+    ['old']
+    """
+    today: dict[tuple[str | None, str], list[Result]] = {}
+    for h in found:
+        if h.text and (key := (h.source, h.artifact_id)) in from_memory:
+            today.setdefault(key, []).append(h)
+
+    out: list[Result] = []
+    there = {(h.source, h.artifact_id, h.text) for h in kept}
+    for hit in kept:
+        key = (hit.source, hit.artifact_id)
+        copies = today.get(key, ())
+        if not copies or any(copy.text == hit.text for copy in copies):
+            out.append(hit)
+            continue
+        copy = max(copies, key=_rank_key)
+        if (*key, copy.text) not in there:
+            there.add((*key, copy.text))
+            if _rank_key(copy) == -math.inf:
+                parts = [h for h in kept if (h.source, h.artifact_id) == key]
+                copy = replace(copy, score=max(parts, key=_rank_key).score)
+            out.append(copy)
+    return out
+
+
+def _changed_texts(
+    recalled: Sequence[Result], found: Sequence[Result]
+) -> list[tuple[Result, Result]]:
+    """Each recalled hit whose text changed, with today's best copy of the same part.
+
+    Another part of the artifact, by its ``surface_index``, says nothing about the
+    recalled one. A hit without an index may be any part, so it counts as the same.
 
     >>> from ir import SearchHit
     >>> def hit(text, index=None):
     ...     return SearchHit("a", "k", 0.5, text, {}, "s", index)
-    >>> def texts(old, *found):
-    ...     met = _meet_memory([old], found, {_part(old)})
-    ...     return [h.text for h in met.kept], [h.text for h in met.other_parts]
-    >>> texts(hit("old"), hit("new"))
+    >>> def today(old, *found):
+    ...     return [new.text for _, new in _changed_texts([old], found)]
+    >>> today(hit("old"), hit("new")), today(hit("old"), hit("new"), hit("old"))
     (['new'], [])
-    >>> texts(hit("old"), hit("new"), hit("old"))
-    (['old'], [])
-    >>> texts(hit("part 3", 3), hit("part 5", 5))
-    (['part 3'], ['part 5'])
-    >>> texts(hit("part 3", 3), hit("part 3, changed", 3))
-    (['part 3, changed'], [])
+    >>> today(hit("part 3", 3), hit("part 5", 5))
+    []
+    >>> today(hit("part 3", 3), hit("part 5", 5), hit("part 3, changed", 3))
+    ['part 3, changed']
     """
-    copies_of: dict[tuple[str | None, str], list[Result]] = {}
-    for h in found:
-        copies_of.setdefault((h.source, h.artifact_id), []).append(h)
-
-    out: list[Result] = []
-    remembered: set[_Part] = set()
-    others: dict[tuple[str | None, str], Result] = {}
-    replaced: list[tuple[Result, Result]] = []
-    there = {(h.source, h.artifact_id, h.text) for h in kept}
-    for hit in kept:
-        if _part(hit) not in from_memory:
-            out.append(hit)
-            continue
-        key = (hit.source, hit.artifact_id)
-        parts = [h for h in kept if (h.source, h.artifact_id) == key]
-        copies = [h for h in copies_of.get(key, ()) if h.text]
-        if not copies:
-            out.append(hit)
-            if key not in copies_of or any(h.text for h in parts):
-                remembered.add(_part(hit))
-            continue
-        if any(copy.text == hit.text for copy in copies):
-            out.append(hit)
-            continue
-        copy = max(copies, key=_rank_key)
-        if _rank_key(copy) == -math.inf:
-            copy = replace(copy, score=max(parts, key=_rank_key).score)
-        if hit.text and all(_is_another_part(c, hit) for c in copies):
-            out.append(hit)
-            remembered.add(_part(hit))
-            others[key] = copy
-            continue
-        replaced.append((hit, copy))
-        if (*key, copy.text) not in there:
-            there.add((*key, copy.text))
-            out.append(copy)
-    found_today = {(h.source, h.artifact_id) for h in out if _part(h) not in remembered}
-    other_parts = [h for key, h in others.items() if key not in found_today]
-    return _Met(out, remembered, other_parts, replaced)
-
-
-def _is_another_part(one: Result, other: Result) -> bool:
-    """Whether two hits of an artifact are surely two parts of it (both say which)."""
-    indexes = (one.surface_index, other.surface_index)
-    return None not in indexes and indexes[0] != indexes[1]
+    changed = []
+    for old in recalled:
+        key = (old.source, old.artifact_id)
+        copies = [h for h in found if h.text and (h.source, h.artifact_id) == key]
+        same_part = [
+            h
+            for h in copies
+            if None in (h.surface_index, old.surface_index)
+            or h.surface_index == old.surface_index
+        ]
+        if same_part and all(h.text != old.text for h in copies):
+            new = max(same_part, key=_rank_key)
+            if _rank_key(new) == -math.inf:
+                new = replace(new, score=old.score)
+            changed.append((old, new))
+    return changed
 
 
 def _round_record(
@@ -692,7 +686,7 @@ def _round_record(
     current: SubTask,
     round_: int,
     judged: Judgement,
-    from_memory: Collection[_Part],
+    from_memory: Collection[tuple[str | None, str]],
     replaced: Sequence[tuple[Result, Result]] = (),
 ) -> RoundRecord:
     """The :class:`RoundRecord` of one round of :meth:`SingleContextAgent._run_task`."""
@@ -706,7 +700,9 @@ def _round_record(
         refinement=None if refinement is None else refinement.goal,
         committed=tuple(judged.relevant),
         graded=dict(judged.graded),
-        recalled=tuple(h for h in judged.relevant if _part(h) in from_memory),
+        recalled=tuple(
+            h for h in judged.relevant if (h.source, h.artifact_id) in from_memory
+        ),
         replaced=tuple(replaced),
     )
 
