@@ -323,7 +323,7 @@ def test_a_remembered_label_does_not_go_on_today_s_text():
 
 @pytest.mark.parametrize("first", ["one part", "the body"])  # it may be all of it
 def test_a_label_given_on_a_body_holds_for_every_snippet(first):
-    judged, loads = [], iter(["the body"])  # the body is read once, too
+    judged, loads = [], iter(["the body"])  # it loads only once
     evaluator = make_graded_rubric_evaluator(
         judge=_content_judge(judged),
         relevant_level="none",
@@ -488,3 +488,101 @@ def test_without_a_text_on_either_side_a_find_renews_the_date():
     store.write("q", [ExtractionUnit("q", bare.to_dict(), 1.0)])
     make_search_agent({"s": _retriever(bare)}, evaluator=_keep_all(2), memory=store)("q")
     assert _dates(store, "q") == {"a": 100.0}
+
+
+# ----- a label follows the body, and a failed judge is not the end ------------- #
+
+
+def test_a_changed_body_is_judged_again_and_an_unchanged_one_is_not():
+    judged, body = [], {"text": "OLD: nothing here"}
+    evaluator = make_graded_rubric_evaluator(
+        judge=_content_judge(judged),
+        relevant_level="none",
+        disclose_kwargs={"loader": lambda metadata: body["text"]},
+    )
+    levels = []
+    for text in ("OLD: nothing here", "NEW answer: here", "NEW answer: here"):
+        body["text"] = text
+        judgement = evaluator(SubTask("q", ("s",)), [_text("the same snippet")])
+        levels.append(judgement.graded["a"].level)
+    assert levels == ["none", "core", "core"]
+    assert judged == ["OLD: nothing here", "NEW answer: here"]
+
+
+def test_a_change_that_the_judge_is_not_shown_costs_no_call():
+    judged, bodies = [], iter(["answer: here, and more", "answer: here, and else"])
+    evaluator = make_graded_rubric_evaluator(
+        judge=_content_judge(judged),
+        max_content_chars=len("answer: here"),
+        disclose_kwargs={"loader": lambda metadata: next(bodies)},
+    )
+    for _ in range(2):
+        assert evaluator(SubTask("q", ("s",)), [_text("a snippet")]).sufficient
+    assert judged == ["answer: here"]
+
+
+@pytest.mark.parametrize("error", [None, OSError("no such store")])
+def test_a_body_that_no_longer_loads_keeps_its_label(error):
+    judged, loads = [], iter(["answer: here"])
+
+    def loader(metadata):
+        body = next(loads, None)
+        if body is None and error is not None:
+            raise error
+        return body
+
+    evaluator = make_graded_rubric_evaluator(
+        judge=_content_judge(judged), disclose_kwargs={"loader": loader}
+    )
+    for _ in range(3):
+        judgement = evaluator(SubTask("q", ("s",)), [_text("a snippet")])
+        assert [h.artifact_id for h in judgement.relevant] == ["a"]
+    assert judged == ["answer: here"]
+
+
+def test_a_changed_body_whose_judge_fails_has_no_label():
+    """The label of the old body says nothing on the new one."""
+    bodies = iter(["answer: here", "NEW"])
+
+    def judge(*, content, **kw):
+        if "NEW" in content:
+            raise OSError("limit reached")
+        return _content_judge([])(content=content)
+
+    evaluator = make_graded_rubric_evaluator(
+        judge=judge, disclose_kwargs={"loader": lambda metadata: next(bodies)}
+    )
+    task = SubTask("q", ("s",))
+    assert evaluator(task, [_text("a snippet")]).sufficient
+    with pytest.raises(OSError):
+        evaluator(task, [_text("a snippet")])
+
+
+def test_a_failed_judge_call_in_the_recall_round_is_followed_by_a_search():
+    def judge(*, artifact_id, content, **kw):
+        if artifact_id == "b":
+            raise OSError("limit reached")
+        return _content_judge([])(content=content)
+
+    log = []
+    retriever = _retriever(_text("answer: found today", "c"))
+    agent = make_search_agent(
+        {"s": retriever},
+        evaluator=make_graded_rubric_evaluator(judge=judge),
+        memory=_remembering("q", _text("answer: a"), _text("answer: b", "b")),
+        run_log=log.append,
+    )
+    assert {h.artifact_id for h in agent("q")} == {"a", "c"}
+    assert [(r.round, r.sufficient) for r in log] == [(-1, False), (0, True)]
+
+
+def test_a_reply_that_does_not_parse_leaves_the_round_sufficient():
+    """It would not parse the next time either: no search for that at every run."""
+
+    def judge(*, artifact_id, content, **kw):
+        return "no" if artifact_id == "b" else _content_judge([])(content=content)
+
+    evaluator = make_graded_rubric_evaluator(judge=judge)
+    hits = [_text("answer: a"), _text("answer: b", "b")]
+    judged = evaluator(SubTask("q", ("s",)), hits)
+    assert judged.sufficient and set(judged.graded) == {"a"}

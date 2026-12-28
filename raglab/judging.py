@@ -27,6 +27,7 @@ fails on a candidate leaves it ungraded rather than guessing.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import math
@@ -215,6 +216,10 @@ def _bodies(
     return [d.body or None for d in disclosed]
 
 
+def _digest(content: str) -> str:
+    return hashlib.sha256(content.encode(errors="surrogatepass")).hexdigest()
+
+
 class _Judged(NamedTuple):
     """A label, the quote the judge gave for it, and the span of the content it copies."""
 
@@ -275,15 +280,16 @@ def make_graded_rubric_evaluator(
         relevant_level: the lowest level kept in ``Judgement.relevant``.
         refine: the back-edge policy ``(task, graded) -> SubTask | None``; by
             default none, so the loop stops after one round. The verdict is
-            sufficient when it is ``None`` and something was kept.
+            sufficient when it is ``None``, something was kept and no judge call raised.
         rng: the source of the per-call level order (seed it for reproducible
             prompts).
 
-    A candidate is judged the first time it appears in a pool for a goal, with one
-    judge call, and its label is remembered for later rounds, so a kept hit is not
-    re-judged (nor lost to a later failing call). A label given on a loaded body
-    holds for every snippet of the artifact; with nothing to load, it holds for the
-    judged snippet only, and another one is judged anew. A hit in
+    A label is remembered for the content that the judge was shown, for a goal: the
+    same content costs no second judge call, in a later round or a later run, and a
+    kept hit is not lost to a later failing call. The body of each candidate is read
+    again in every round, so a long-lived evaluator judges a body that changed anew. A
+    label given on a body holds for every snippet of the artifact, also while the body
+    does not load any more; with no body so far, the snippet is judged. A hit in
     ``Judgement.relevant`` has the judge's quote, when it gave one and the result came
     without an ``evidence_quote`` of its own, in ``metadata["evidence_quote"]`` and
     the span of the judged content that it copies in ``metadata["evidence_text"]``,
@@ -292,7 +298,8 @@ def make_graded_rubric_evaluator(
     label. A reply that does not parse, or a judge call that raises, leaves the
     candidate ungraded (logged); when every judge call of a round raises and no
     candidate is kept on a label from an earlier one, the first error is re-raised
-    rather than returning an empty round. This evaluator is for labelling a pool, not for
+    rather than returning an empty round. A round in which a judge call raised is not
+    sufficient, so what memory brought is then followed by a search. This evaluator is for labelling a pool, not for
     cheap filtering.
     """
     levels = tuple(levels)
@@ -306,15 +313,25 @@ def make_graded_rubric_evaluator(
     rng = rng if rng is not None else random.Random()
     disclose_kwargs = dict(disclose_kwargs or {})
     state: dict[str, GradedJudge] = {}
-    # the last part of a key is the snippet that was judged, None for a loaded body
-    memo: dict[tuple[str, str | None, str, str | None], _Judged] = {}
+    # by (goal, source, artifact_id), then: the digest of what the judge was shown
+    memo: dict[tuple[str, str | None, str, str], _Judged] = {}
+    # the last label given on a loaded body
+    on_body: dict[tuple[str, str | None, str], _Judged] = {}
 
-    def judged_before(task: SubTask, hit: Result) -> _Judged | None:
-        for judged_on in (None, hit.text or ""):
-            judged = memo.get((task.goal, hit.source, hit.artifact_id, judged_on))
-            if judged is not None:
-                return judged
-        return None
+    def candidate(task: SubTask, hit: Result) -> tuple[str, str | None, str]:
+        return task.goal, hit.source, hit.artifact_id
+
+    def load(task: SubTask, hits: Sequence[Result]) -> list[str | None]:
+        """The bodies of ``hits``; one that has a label may fail to load."""
+        try:
+            return _bodies(hits, disclose_level, disclose_kwargs)
+        except Exception as error:
+            new = [h for h in hits if candidate(task, h) not in on_body]
+            if len(new) == len(hits):
+                raise
+            _log.warning("bodies not read again: %r", error)
+            read = iter(load(task, new) if new else ())
+            return [None if candidate(task, h) in on_body else next(read) for h in hits]
 
     def ask(**kwargs: Any) -> Mapping[str, Any] | str:
         if judge is not None:
@@ -325,12 +342,22 @@ def make_graded_rubric_evaluator(
 
     def evaluator(task: SubTask, results: Sequence[Result]) -> Judgement:
         hits = best_per_artifact(results)
-        todo = [h for h in hits if judged_before(task, h) is None]
-        bodies = _bodies(todo, disclose_level, disclose_kwargs) if todo else []
+        verdicts: list[tuple[Result, _Judged]] = []
         errors: list[Exception] = []
-        for hit, body in zip(todo, bodies, strict=True):
-            judged_on = None if body else hit.text or ""
+        asked = 0
+        for hit, body in zip(hits, load(task, hits) if hits else (), strict=True):
+            key = candidate(task, hit)
             content = str(body or hit.text)[:max_content_chars]
+            memo_key = (*key, _digest(content))
+            judged = (
+                memo.get(memo_key) if body else on_body.get(key, memo.get(memo_key))
+            )
+            if judged is not None:
+                verdicts.append((hit, judged))
+                if body:
+                    on_body[key] = judged
+                continue
+            asked += 1
             shown = list(levels)
             rng.shuffle(shown)
             try:
@@ -360,10 +387,11 @@ def make_graded_rubric_evaluator(
                 min_quote_chars=min_quote_chars,
             )
             quote = proposed.evidence_quote
-            memo[(task.goal, hit.source, hit.artifact_id, judged_on)] = _Judged(
-                label, quote, _find_quote(quote, content)
-            )
-        verdicts = [(h, v) for h in hits if (v := judged_before(task, h)) is not None]
+            judged = _Judged(label, quote, _find_quote(quote, content))
+            memo[memo_key] = judged
+            if body:
+                on_body[key] = judged
+            verdicts.append((hit, judged))
         graded: dict[str, GradedLabel] = {}
         for hit, verdict in verdicts:
             aid, label = hit.artifact_id, verdict.label
@@ -376,12 +404,12 @@ def make_graded_rubric_evaluator(
             for h, v in verdicts
             if levels.index(v.label.level) <= keep
         ]
-        if errors and len(errors) == len(todo) and not relevant:
+        if errors and len(errors) == asked and not relevant:
             raise errors[0]
         refinement = refine(task, graded) if refine is not None else None
         return Judgement(
             relevant=relevant,
-            sufficient=refinement is None and bool(relevant),
+            sufficient=refinement is None and bool(relevant) and not errors,
             refinement=refinement,
             graded=graded,
         )
