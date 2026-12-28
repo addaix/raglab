@@ -201,7 +201,7 @@ def _down_from(call, calls):
 
 def test_a_judge_that_is_down_for_a_later_facet_leaves_the_labels():
     calls = []
-    with pytest.warns(UserWarning, match=r"drawing: 1, layouts: 1\).*reached at 3"):
+    with pytest.warns(UserWarning, match=r"reached at 3.*reached at 4.*drawing: 1, layouts: 1\."):
         result = label_corpus(
             None,
             facets={
@@ -251,3 +251,43 @@ def test_a_judge_that_is_down_from_the_start_raises_at_once():
             judge=_down_from(1, calls),
         )
     assert calls == ["graphy", "au"]
+
+
+def test_a_failed_round_warns_also_when_its_candidates_have_a_label():
+    """The second query finds the same artifact, by another snippet."""
+    calls, snippets = [], iter(["A graph library.", "Nodes and edges."])
+    with pytest.warns(UserWarning, match=r"reached at 2.*Without a label: none\."):
+        result = label_corpus(
+            None,
+            facets={"f": "q"},
+            retriever=lambda query, **kw: [
+                SearchHit("decoder", "k", 1.0, next(snippets), {})
+            ],
+            judge=_down_from(2, calls),
+            reformulate=lambda goal, labels: "again",
+        )
+    assert set(result.labels) == {"decoder"} and len(calls) == 2
+
+
+def test_a_document_that_cannot_be_read_leaves_the_labels_of_other_facets(caplog):
+    def loader(metadata):
+        if metadata:
+            raise ValueError("not a text")
+
+    broken = SearchHit("layout", "k", 1.0, "Graph layout.", {"id": "layout"})
+
+    def retriever(query, **kw):
+        return [broken] if "layout" in query else _retriever(query)
+
+    with pytest.warns(UserWarning, match="layouts: ValueError.*layouts: 1"):
+        result = label_corpus(
+            None,
+            facets={
+                "structures": "graph data structures",
+                "layouts": "network layout algorithms",
+            },
+            retriever=retriever,
+            judge=_judge,
+            disclose_kwargs={"loader": loader},
+        )
+    assert set(result.labels) == {"graphy", "au"} and "not a text" in caplog.text

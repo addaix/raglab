@@ -20,6 +20,7 @@ Nothing here touches ``ir``; the corpus is read through a retriever
 
 from __future__ import annotations
 
+import logging
 import sys
 import warnings
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -48,6 +49,8 @@ __all__ = ["CorpusLabeling", "FacetCoverage", "label_corpus"]
 #: A gap-driven reformulation: ``(facet goal, labels so far) -> a new query, or None``.
 Reformulate = Callable[[str, Mapping[str, GradedLabel]], "str | None"]
 
+_log = logging.getLogger(__name__)
+
 #: The registry key the corpus's retriever is registered under.
 SOURCE = "corpus"
 
@@ -60,7 +63,8 @@ class FacetCoverage:
     """How well one facet was covered: candidates judged, those at the coverage level, rounds run.
 
     ``ungraded`` counts the candidates offered to the judge that have no label: its call
-    raised, or its reply did not parse. A facet that has some may look thinner than it is.
+    raised, its reply did not parse, or a document of that round could not be read. A
+    facet that has some may look thinner than it is.
     """
 
     facet: str
@@ -140,8 +144,9 @@ def label_corpus(
     of each facet, and so does :attr:`FacetCoverage.ungraded`. When every judge call of a
     round fails and the round keeps nothing, or a document of it cannot be read, the
     error is raised if there is no label yet. Else the labels are kept: the candidates of
-    that round count as ungraded, the warning names the error, the facet gets no new
-    query, and the next facet is tried.
+    that round that have none count as ungraded, a warning names the error, the facet
+    gets no new query, and the next facet is tried. An error of the retriever, the
+    formulator or ``reformulate`` is raised at any time.
     """
     goals = _facet_goals(facets)
     levels = tuple(levels)
@@ -175,7 +180,7 @@ def label_corpus(
     found: list[str] = []  # in the round that is about to be judged, before the budget
     not_judged: dict[str, set[str]] = {name: set() for name in goals}
     offered: dict[str, set[str]] = {name: set() for name in goals}
-    failures: list[Exception] = []  # of whole rounds
+    failures: dict[str, Exception] = {}  # of a whole round, which ends its facet
 
     def pool_cap(results: Sequence[Result], limit: int) -> list[Result]:
         found[:] = [h.artifact_id for h in results]
@@ -209,7 +214,8 @@ def label_corpus(
         except Exception as error:
             if not any(seen.values()):
                 raise
-            failures.append(error)  # the labels so far are paid for: keep them
+            _log.warning("facet %s: a whole round failed: %r", name, error)
+            failures[name] = error  # the labels so far are paid for: keep them
             return Judgement(relevant=[], sufficient=False)
         for aid, label in judged.graded.items():
             label = replace(label, facet=name)
@@ -240,13 +246,18 @@ def label_corpus(
     def counts(ids_of: Mapping[str, set[str]]) -> str:
         return ", ".join(f"{name}: {len(ids)}" for name, ids in ids_of.items() if ids)
 
-    if any(ungraded.values()):
-        first_failure = (
-            f"; a whole round failed with {failures[0]!r}" if failures else ""
+    if failures:
+        errors = ", ".join(f"{name}: {error!r}" for name, error in failures.items())
+        warnings.warn(
+            f"A round failed as a whole ({errors}), so its candidates got no label and "
+            f"the facet no new query. Without a label: {counts(ungraded) or 'none'}. The "
+            "labels of the other rounds are kept.",
+            stacklevel=2,
         )
+    elif any(ungraded.values()):
         warnings.warn(
             f"Candidates without a label ({counts(ungraded)}): the judge failed on them, "
-            f"see the log{first_failure}. Label the corpus again to try them once more.",
+            "see the log. Label the corpus again to try them once more.",
             stacklevel=2,
         )
     if any(not_judged.values()):
