@@ -16,6 +16,10 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 - `label_corpus` warns about candidates that the judge failed on, with their number in `FacetCoverage.ungraded`
 - `label_corpus` keeps the labels it has when the judge fails, or a document cannot be read, for a whole later round, and warns with the error; it raised. Without any label it raises as before. A caller that retries on the error looks for the warning; `FacetCoverage.ungraded` counts the candidates without a label
 
+## [0.2.26] - 2026-12-28
+
+- label_corpus keeps the labels it has when a later round or facet fails as a whole ([#40](https://github.com/addaix/raglab/pull/40))
+
 ## [0.2.25] - 2026-12-28
 
 - The store corrects a remembered text that changed, also when today's is refused ([#36](https://github.com/addaix/raglab/pull/36))
